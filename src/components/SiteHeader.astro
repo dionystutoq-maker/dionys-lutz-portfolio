@@ -1,0 +1,194 @@
+---
+import { siteConfig } from '../config/site.ts';
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import { contactUrl } from '../lib/links.ts';
+import { localePath } from '../lib/urls.ts';
+import Icon from './Icon.astro';
+import LanguageSwitcher from './LanguageSwitcher.astro';
+import Monogram from './Monogram.astro';
+import NewTabHint from './NewTabHint.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslation(locale);
+
+const navItems = [
+  { id: 'projects', label: t.nav.projects },
+  { id: 'services', label: t.nav.services },
+  { id: 'contacts', label: t.nav.contact },
+];
+---
+
+<header class="site-header" data-header>
+  <div class="site-header__bar" data-sticky>
+    <div class="container site-header__inner">
+      <a class="brand" href={localePath(locale)}>
+        <Monogram size={36} />
+        <span class="brand__name">{siteConfig.name}</span>
+      </a>
+
+      <nav class="site-nav site-nav--desktop" aria-label={t.a11y.mainNav}>
+        {
+          navItems.map((item) => (
+            <a class="site-nav__link" href={`#${item.id}`} data-nav-link={item.id}>
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+
+      <div class="site-header__actions">
+        <a class="btn btn--primary btn--sm site-header__cta" href={contactUrl()} target="_blank" rel="noopener noreferrer">
+          {t.hero.primaryCta}{' '}
+          <Icon name="arrow-up-right" size={18} />
+          <NewTabHint text={t.a11y.newTab} />
+        </a>
+        <LanguageSwitcher locale={locale} label={t.a11y.languageNav} />
+      </div>
+    </div>
+  </div>
+
+  <nav class="site-nav site-nav--mobile" aria-label={t.a11y.mainNav}>
+    <div class="container site-nav__inner">
+      {
+        navItems.map((item) => (
+          <a class="site-nav__link" href={`#${item.id}`} data-nav-link={item.id}>
+            {item.label}
+          </a>
+        ))
+      }
+    </div>
+  </nav>
+</header>
+
+<style>
+  .site-header__bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: var(--header-h);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    margin-left: -8px;
+    padding-left: 8px;
+    border-radius: var(--radius-s);
+    font-size: 1.0625rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+
+  .site-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .site-header__cta {
+    display: none;
+  }
+
+  /* Навигация по разделам: на телефоне — строкой под шапкой, на десктопе — внутри шапки. */
+  .site-nav--desktop {
+    display: none;
+  }
+
+  .site-nav--mobile {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .site-nav__inner {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(1rem, 4vw, 1.75rem);
+  }
+
+  .site-nav__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.125rem;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .site-nav__link:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+
+  .site-nav__link[aria-current='true'] {
+    color: var(--emerald-ink);
+    border-color: var(--emerald);
+  }
+
+  @media (max-width: 349px) {
+    .brand__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .site-nav--desktop {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .site-nav--mobile {
+      display: none;
+    }
+
+    .site-nav--desktop .site-nav__link {
+      padding-inline: 0.75rem;
+      border-radius: var(--radius-s);
+    }
+
+    .site-nav--desktop .site-nav__link:hover {
+      border-color: transparent;
+      background: var(--bg-soft);
+    }
+
+    .site-nav--desktop .site-nav__link[aria-current='true'] {
+      background: var(--emerald-tint);
+      border-color: transparent;
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .site-header__cta {
+      display: inline-flex;
+      margin-right: 0.5rem;
+    }
+  }
+</style>

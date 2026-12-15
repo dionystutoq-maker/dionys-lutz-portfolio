@@ -1,0 +1,292 @@
+---
+import { siteConfig, isFeatured, isHourly } from '../config/site.ts';
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import { formatPrice, formatUnit, orderUrl } from '../lib/links.ts';
+import Icon from './Icon.astro';
+import NewTabHint from './NewTabHint.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslation(locale);
+---
+
+<section id="services" class="section services" data-section aria-labelledby="services-title">
+  <div class="container">
+    <div class="section__head">
+      <h2 class="section__title" id="services-title">{t.services.title}</h2>
+    </div>
+
+    <ul class="services__grid">
+      {
+        siteConfig.services.map((service) => {
+          const item = t.services.items[service.id];
+          const hourly = isHourly(service);
+          const featured = isFeatured(service);
+          /* Метка в верхней строке карточки; у простых пакетов строка пустая, но держит место —
+             поэтому названия и цены карточек одного ряда стоят на одной линии */
+          const tag = featured ? t.services.bundleTag : hourly ? t.services.hourlyTag : '';
+          return (
+            <li
+              class:list={['service', { 'service--featured': featured, 'service--hourly': hourly }]}
+              id={`service-${service.id}`}
+            >
+              <p class:list={['service__tag', { 'service__tag--empty': !tag }]} aria-hidden={tag ? undefined : 'true'}>
+                {tag}
+              </p>
+
+              <h3 class="service__name">{item.name}</h3>
+
+              <p class="service__price">
+                <span class="service__from">{t.services.from}</span>{' '}
+                <span class="service__amount">{formatPrice(service.priceFrom)}</span>
+                {hourly && <span class="service__unit">{formatUnit(service.unit, locale)}</span>}
+                <span class="sr-only">USD</span>
+              </p>
+
+              <p class="service__includes-label" id={`includes-${service.id}`}>{t.services.includesLabel}</p>
+              <ul class="service__list" aria-labelledby={`includes-${service.id}`}>
+                {item.includes.map((line) => (
+                  <li>
+                    <Icon name="check" size={18} />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <a
+                class="btn btn--secondary service__cta"
+                href={orderUrl(service.id, locale)}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-order={service.id}
+              >
+                {t.services.cta}{' '}
+                <Icon name="arrow-up-right" size={18} />
+                <span class="sr-only">— {item.name}</span>{' '}
+                <NewTabHint text={t.a11y.newTab} />
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <div class="services__notes">
+      <p class="services__extras">{t.services.extras}</p>
+      <p class="services__note">{t.services.note}</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .services__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  /* Строки цен первого экрана ведут к карточке услуги: та останавливается под шапкой */
+  .service {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 1.375rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    background: var(--bg-card);
+    box-shadow: var(--shadow-card);
+    scroll-margin-top: calc(var(--header-h) + 16px);
+  }
+
+  .service__tag {
+    align-self: flex-start;
+    min-height: 1.6rem;
+    margin-bottom: 0.75rem;
+    padding: 0.2rem 0.65rem;
+    border: 1px solid var(--emerald);
+    border-radius: 999px;
+    color: var(--emerald-ink);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.4;
+  }
+
+  /* Пустая строка метки: карточки в одном ряду начинаются с одной высоты. На телефоне не нужна */
+  .service__tag--empty {
+    border-color: transparent;
+    color: transparent;
+    user-select: none;
+  }
+
+  @media (max-width: 639px) {
+    .service__tag--empty {
+      display: none;
+    }
+  }
+
+  .service__name {
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  .service__price {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin-top: 0.625rem;
+  }
+
+  .service__from {
+    color: var(--ink-3);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .service__amount {
+    font-size: 2.125rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  /* «/ час» у почасовой цены: мельче суммы, но тем же цветом — это часть цены */
+  .service__unit {
+    color: var(--ink-2);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .service__includes-label {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--ink-3);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .service__list {
+    display: grid;
+    gap: 0.6rem;
+    margin-top: 0.875rem;
+    margin-bottom: 1.5rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .service__list li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: start;
+    gap: 0.55rem;
+  }
+
+  .service__list svg {
+    margin-top: 0.12em;
+    color: var(--emerald);
+  }
+
+  .service__cta {
+    width: 100%;
+    margin-top: auto;
+  }
+
+  /* Выделенный пакет: те же сведения, только на изумрудном фоне */
+  .service--featured {
+    --focus: var(--cream);
+    border-color: transparent;
+    background: var(--emerald);
+    color: var(--white);
+  }
+
+  .service--featured .service__tag {
+    border-color: rgba(255, 255, 255, 0.55);
+    color: var(--white);
+  }
+
+  .service--featured .service__from,
+  .service--featured .service__includes-label {
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .service--featured .service__includes-label {
+    border-top-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .service--featured .service__list {
+    color: var(--on-dark);
+  }
+
+  .service--featured .service__list svg {
+    color: #93dfc2;
+  }
+
+  .service--featured .service__cta {
+    border-color: transparent;
+    background: var(--cream);
+    color: var(--emerald-ink);
+  }
+
+  .service--featured .service__cta:hover {
+    background: var(--white);
+  }
+
+  .services__notes {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    padding: 1.25rem 1.375rem;
+    border-radius: var(--radius-m);
+    background: var(--bg-soft);
+  }
+
+  .services__extras {
+    font-weight: 700;
+  }
+
+  .services__note {
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 640px) {
+    .services__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .services__notes {
+      margin-top: 1.5rem;
+      padding: 1.5rem 1.75rem;
+    }
+  }
+
+  /* Шесть карточек — три в ряд, только когда каждой хватает места; иначе 2 × 3 */
+  @media (min-width: 1280px) {
+    .services__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Название занимает место под две строки, чтобы цены всех карточек стояли на одной линии */
+    .service__name {
+      min-height: 2.6em;
+    }
+
+    .service__cta {
+      padding-inline: 0.75rem;
+    }
+  }
+</style>

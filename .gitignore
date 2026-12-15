@@ -1,0 +1,47 @@
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# environment variables
+.env
+.env.*
+!.env.example
+
+# macOS-specific files
+.DS_Store
+# Windows-specific files
+Thumbs.db
+Desktop.ini
+
+# jetbrains setting folder
+.idea/
+# vscode local folder
+.vscode/
+
+# local folders of hosting CLIs
+.vercel/
+.netlify/
+
+# temporary output of local checks: page snapshots, design drafts, browser tests
+preview-dev/
+audit-*/
+design-preview-*/
+test-results/
+playwright-report/
+
+# personal files in the project root that are not part of the site:
+# screen recordings and the source photos of the portrait and the puppy
+# (the processed assets are committed; the scripts accept the source path as an argument)
+*.mp4
+IMG_2495.PNG
+photo_*.jpg

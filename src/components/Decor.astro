@@ -1,0 +1,151 @@
+---
+/**
+ * Декор сайта: снегопад, снежные шапки на кромках, щенок и меню «Оформление».
+ *
+ * Разметка здесь, логика — в src/scripts/decor/*.ts, стили — в src/styles/decor.css.
+ * Клиентский скрипт не знает языка страницы, поэтому все тексты читает из data-атрибутов
+ * блока .decor. Без JavaScript декор не показывается вовсе: холсты и щенок скрыты по умолчанию.
+ *
+ * Щенок — растровый персонаж (public/puppy.png и его тень, npm run assets:puppy). Размеры холста,
+ * точка рта и контур силуэта приходят из src/lib/puppy.ts. Кликабельны только силуэт щенка
+ * (кнопка с clip-path по контуру) и кнопка мячика; сцена и траектория бега пропускают клики.
+ */
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import { puppyAsset } from '../lib/puppy.ts';
+import '../styles/decor.css';
+import TennisBall from './TennisBall.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslation(locale);
+
+/** Геометрия щенка в CSS: видимая высота задаётся переменной --puppy-h, остальное — доли холста. */
+const puppyStyle = [
+  `--puppy-body: ${puppyAsset.body.height}`,
+  `--puppy-bleed: ${(1 - puppyAsset.body.top - puppyAsset.body.height).toFixed(4)}`,
+  `--puppy-ratio: ${puppyAsset.width} / ${puppyAsset.height}`,
+].join('; ');
+---
+
+<!-- Снегопад: задний план позади содержимого, передний — хлопья «перед глазами» и осыпавшийся снег -->
+<canvas class="snow snow--back" data-snow="back" aria-hidden="true"></canvas>
+<canvas class="snow snow--front" data-snow="front" aria-hidden="true"></canvas>
+
+<div
+  class="decor"
+  data-decor
+  data-note-auto-winter={t.appearance.noteAutoWinter}
+  data-note-auto-off={t.appearance.noteAutoOff}
+  data-note-unknown={t.appearance.noteUnknown}
+  data-note-manual={t.appearance.noteManual}
+  data-note-reduced={t.appearance.noteReduced}
+  data-dog-hide={t.dog.hide}
+  data-dog-show={t.dog.show}
+>
+  <!-- Щенок и кнопка мячика: слева от панели управления, у нижней кромки окна.
+       Слои: .puppy — бег по горизонтали, .puppy__turn — разворот, .puppy__hop — прыжки, наклон, дыхание;
+       тень лежит на земле и не подпрыгивает вместе со щенком. -->
+  <div class="decor__stage" data-puppy-stage style={puppyStyle}>
+    <button class="decor__ball" type="button" data-ball aria-label={t.dog.throwBall} title={t.dog.ballHint}>
+      <TennisBall id="dl-ball-btn" />
+    </button>
+
+    <div class="puppy" data-puppy>
+      <div class="puppy__turn">
+        <img
+          class="puppy__shadow"
+          src={puppyAsset.shadow}
+          alt=""
+          width={puppyAsset.width}
+          height={puppyAsset.height}
+          decoding="async"
+          aria-hidden="true"
+          draggable="false"
+        />
+        <div class="puppy__hop">
+          <img
+            class="puppy__body"
+            src={puppyAsset.image}
+            alt=""
+            width={puppyAsset.width}
+            height={puppyAsset.height}
+            decoding="async"
+            aria-hidden="true"
+            draggable="false"
+          />
+          <button class="puppy__hit" type="button" data-puppy-hit aria-label={t.dog.petLabel} style={`clip-path: ${puppyAsset.hit}`}></button>
+        </div>
+      </div>
+      <span class="puppy__sparks" data-puppy-sparks aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <div class="decor__cluster">
+    <div class="decor__panel" id="decor-panel" data-panel role="group" aria-label={t.appearance.title} hidden>
+      <p class="decor__title">{t.appearance.title}</p>
+      <button class="decor__close" type="button" data-panel-close aria-label={t.appearance.closeLabel}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <path d="M18 6 6 18"></path>
+          <path d="m6 6 12 12"></path>
+        </svg>
+      </button>
+
+      <label class="decor__switch">
+        <input type="checkbox" data-setting="snow" checked />
+        <span class="decor__switch-ui" aria-hidden="true"></span>
+        <span>{t.appearance.snow}</span>
+      </label>
+
+      <div class="decor__row">
+        <span class="decor__label" id="decor-season-label">{t.appearance.season}</span>
+        <div class="decor__seg" role="group" aria-labelledby="decor-season-label">
+          <button type="button" data-season-option="auto" aria-pressed="true">{t.appearance.seasonAuto}</button>
+          <button type="button" data-season-option="winter" aria-pressed="false">{t.appearance.seasonWinter}</button>
+        </div>
+      </div>
+
+      <label class="decor__switch">
+        <input type="checkbox" data-setting="dog" checked />
+        <span class="decor__switch-ui" aria-hidden="true"></span>
+        <span>{t.appearance.dog}</span>
+      </label>
+
+      <p class="decor__note" data-note aria-live="polite"></p>
+    </div>
+
+    <button class="decor__btn decor__btn--dog" type="button" data-dog-toggle aria-pressed="true" aria-label={t.dog.hide}>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+        <ellipse cx="12" cy="15.6" rx="4.4" ry="3.5"></ellipse>
+        <circle cx="6" cy="10.6" r="2"></circle>
+        <circle cx="9.7" cy="7.3" r="2"></circle>
+        <circle cx="14.3" cy="7.3" r="2"></circle>
+        <circle cx="18" cy="10.6" r="2"></circle>
+      </svg>
+      <span class="decor__label-text" data-dog-toggle-text>{t.dog.hide}</span>
+    </button>
+
+    <button class="decor__btn decor__btn--open" type="button" data-panel-open aria-expanded="false" aria-controls="decor-panel" aria-label={t.appearance.openLabel}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <path d="M4 7h16M4 12h16M4 17h16"></path>
+        <circle class="decor__knob" cx="9" cy="7" r="2.2"></circle>
+        <circle class="decor__knob" cx="15" cy="12" r="2.2"></circle>
+        <circle class="decor__knob" cx="8" cy="17" r="2.2"></circle>
+      </svg>
+      <span class="decor__label-text">{t.appearance.title}</span>
+    </button>
+  </div>
+
+  <!-- Мячик в полёте и его тень на земле; в покое мячик лежит на кнопке -->
+  <span class="ball-fly__shadow" data-ball-shadow aria-hidden="true" hidden></span>
+  <span class="ball-fly" data-ball-fly aria-hidden="true" hidden>
+    <TennisBall id="dl-ball-fly" />
+  </span>
+</div>
+
+<script>
+  import '../scripts/decor/index.ts';
+</script>

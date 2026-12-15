@@ -1,0 +1,29 @@
+{
+  "name": "dionys-lutz-portfolio",
+  "version": "1.0.0",
+  "description": "Мультиязычный сайт-портфолио Dionys Lutz (RU / EN / ES)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "verify": "node scripts/verify-links.mjs",
+    "test": "npm run check && npm run build && npm run verify",
+    "assets:images": "node scripts/generate-images.mjs",
+    "assets:portrait": "node scripts/prepare-portrait.mjs",
+    "assets:puppy": "node scripts/prepare-puppy.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.0"
+  }
+}

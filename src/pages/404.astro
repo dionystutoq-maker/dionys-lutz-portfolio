@@ -1,0 +1,55 @@
+---
+import type { Locale } from '../config/site.ts';
+import { siteConfig } from '../config/site.ts';
+import { getTranslation, toLocale } from '../i18n/index.ts';
+import { localePath } from '../lib/urls.ts';
+import Base from '../layouts/Base.astro';
+
+const locale = siteConfig.defaultLocale as Locale;
+---
+
+<Base locale={locale} path="/404" noindex>
+  <div class="not-found">
+    <div class="container">
+      <p class="not-found__code" aria-hidden="true">404</p>
+      {
+        siteConfig.locales.map((code) => {
+          const text = getTranslation(toLocale(code));
+          return (
+            <p class="not-found__item" lang={code}>
+              <strong>{text.notFound.title}.</strong> {text.notFound.text}{' '}
+              <a href={localePath(code)} hreflang={code}>
+                {text.notFound.home}
+              </a>
+            </p>
+          );
+        })
+      }
+    </div>
+  </div>
+</Base>
+
+<style>
+  .not-found {
+    padding-block: clamp(3rem, 10vw, 7rem);
+  }
+
+  .not-found__code {
+    color: var(--line-strong);
+    font-size: clamp(5rem, 20vw, 11rem);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+  }
+
+  .not-found__item {
+    max-width: 36rem;
+    margin-top: 1.25rem;
+    color: var(--ink-2);
+  }
+
+  .not-found__item a {
+    color: var(--emerald-ink);
+    font-weight: 700;
+  }
+</style>

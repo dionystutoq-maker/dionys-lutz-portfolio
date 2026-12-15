@@ -1,0 +1,113 @@
+---
+import { siteConfig } from '../config/site.ts';
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import { localePath } from '../lib/urls.ts';
+import Icon from './Icon.astro';
+import LanguageSwitcher from './LanguageSwitcher.astro';
+import Monogram from './Monogram.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslation(locale);
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div>
+        <a class="site-footer__brand" href={localePath(locale)}>
+          <Monogram size={40} />
+          <span>{siteConfig.name}</span>
+        </a>
+        <p class="site-footer__tagline">{t.hero.eyebrow}</p>
+      </div>
+      <LanguageSwitcher locale={locale} label={t.a11y.languageNav} landmark="group" />
+    </div>
+
+    <div class="site-footer__bottom">
+      <p>© {year} {siteConfig.name}</p>
+      <a class="site-footer__top-link" href="#top">
+        {t.footer.toTop}
+        <Icon name="arrow-up-right" size={18} />
+      </a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: 2rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .site-footer__top {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .site-footer__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  .site-footer__tagline {
+    margin-top: 0.5rem;
+    color: var(--ink-3);
+    font-size: 0.9375rem;
+  }
+
+  .site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-top: 1rem;
+    color: var(--ink-3);
+    font-size: 0.875rem;
+  }
+
+  .site-footer__top-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+    margin-right: -0.5rem;
+    border-radius: var(--radius-s);
+    color: var(--ink-2);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .site-footer__top-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  @media (min-width: 640px) {
+    .site-footer {
+      padding-block: 2.5rem;
+    }
+
+    .site-footer__top {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 2rem;
+    }
+
+    .site-footer__bottom {
+      margin-top: 1.5rem;
+    }
+  }
+</style>

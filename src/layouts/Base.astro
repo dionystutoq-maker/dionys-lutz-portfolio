@@ -1,0 +1,206 @@
+---
+import '../styles/global.css';
+import cyrillicFont from '../assets/fonts/manrope-cyrillic-var.woff2?url';
+import latinFont from '../assets/fonts/manrope-latin-var.woff2?url';
+import { siteConfig } from '../config/site.ts';
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import { absoluteUrl, localePath } from '../lib/urls.ts';
+import { fillPrices } from '../lib/links.ts';
+import { OG_IMAGE, ogImagePath, structuredData } from '../lib/seo.ts';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import Decor from '../components/Decor.astro';
+
+interface Props {
+  locale: Locale;
+  /** Путь страницы для canonical: '/ru/'. */
+  path: string;
+  /** Служебные страницы (404) не индексируются и не получают hreflang. */
+  noindex?: boolean;
+}
+
+const { locale, path, noindex = false } = Astro.props;
+const t = getTranslation(locale);
+const canonical = absoluteUrl(path);
+const ogImage = absoluteUrl(ogImagePath(locale));
+/** Описание страницы с ценами из конфига: в словаре на их месте {price:id услуги}. */
+const description = fillPrices(t.meta.description, locale);
+/** Schema.org для поисковиков. «<» экранируется, чтобы текст не мог закрыть тег <script>. */
+const jsonLd = JSON.stringify(structuredData(locale)).replace(/</g, '\\u003c');
+---
+
+<!doctype html>
+<html lang={locale} dir="ltr" data-lang={locale} data-season="none">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.meta.title}</title>
+    <meta name="description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#e2ddd2" />
+    <meta name="color-scheme" content="light" />
+
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin />
+    {locale === 'ru' && <link rel="preload" href={cyrillicFont} as="font" type="font/woff2" crossorigin />}
+
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <Fragment>
+          <link rel="canonical" href={canonical} />
+          {siteConfig.locales.map((code) => (
+            <link rel="alternate" hreflang={code} href={absoluteUrl(localePath(code))} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={absoluteUrl(localePath(siteConfig.defaultLocale))} />
+
+          <meta property="og:type" content="website" />
+          <meta property="og:site_name" content={siteConfig.name} />
+          <meta property="og:locale" content={t.ogLocale} />
+          <meta property="og:url" content={canonical} />
+          <meta property="og:title" content={t.meta.ogTitle} />
+          <meta property="og:description" content={t.meta.ogDescription} />
+          <meta property="og:image" content={ogImage} />
+          <meta property="og:image:type" content="image/jpeg" />
+          <meta property="og:image:width" content={String(OG_IMAGE.width)} />
+          <meta property="og:image:height" content={String(OG_IMAGE.height)} />
+          <meta property="og:image:alt" content={t.meta.ogImageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <meta name="twitter:title" content={t.meta.ogTitle} />
+          <meta name="twitter:description" content={t.meta.ogDescription} />
+          <meta name="twitter:image" content={ogImage} />
+
+          <script type="application/ld+json" set:html={jsonLd} />
+        </Fragment>
+      )
+    }
+  </head>
+
+  <body>
+    <a class="skip-link" href="#main">{t.a11y.skipToContent}</a>
+
+    <SiteHeader locale={locale} />
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <SiteFooter locale={locale} />
+
+    <Decor locale={locale} />
+
+    <script>
+      // Память выбора языка + синхронизация переключателя и навигации с текущим разделом.
+      const KEY = 'dl_lang';
+      const lang = document.documentElement.dataset.lang;
+
+      function remember(value: string) {
+        try {
+          localStorage.setItem(KEY, value);
+        } catch {
+          // Приватный режим: останется cookie
+        }
+        document.cookie = `${KEY}=${value}; path=/; max-age=31536000; samesite=lax`;
+      }
+
+      if (lang) remember(lang);
+
+      const sticky = document.querySelector<HTMLElement>('[data-sticky]');
+      const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
+      const langLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-lang-link]'));
+      const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
+      const sectionIds = new Set(sections.map((section) => section.id));
+      let frame = 0;
+
+      /**
+       * Раздел, к которому страница идёт: якорь в адресе при открытии или клик по ссылке-якорю.
+       * Пока прокрутка не доехала, переключатель ссылается на этот раздел, а не на промежуточную позицию.
+       * Адрес в строке браузера при прокрутке не меняется — им управляют только клики по якорям.
+       */
+      let pending: string | null = null;
+      const fromAddress = window.location.hash.slice(1);
+      if (sectionIds.has(fromAddress)) pending = fromAddress;
+
+      /** Раздел, который посетитель читает прямо сейчас. */
+      function currentSection(): string {
+        const line = (sticky?.offsetHeight ?? 0) + Math.min(240, window.innerHeight * 0.3);
+        let id = '';
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top <= line) id = section.id;
+        }
+        // В конце страницы последний раздел может не дотянуться до линии отсчёта
+        const last = sections.at(-1);
+        const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+        if (last && window.scrollY > 0 && atEnd && last.getBoundingClientRect().top <= window.innerHeight * 0.6) {
+          id = last.id;
+        }
+        return id;
+      }
+
+      function sync() {
+        frame = 0;
+        const actual = currentSection();
+        if (pending !== null && pending === actual) pending = null;
+        const id = pending ?? actual;
+        const hash = id ? `#${id}` : '';
+
+        for (const link of langLinks) {
+          link.setAttribute('href', `${link.dataset.base}${hash}`);
+        }
+        for (const link of navLinks) {
+          if (link.dataset.navLink === id) link.setAttribute('aria-current', 'true');
+          else link.removeAttribute('aria-current');
+        }
+      }
+
+      function schedule() {
+        if (!frame) frame = requestAnimationFrame(sync);
+      }
+
+      if (sections.length) {
+        for (const link of Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))) {
+          link.addEventListener('click', () => {
+            const id = link.getAttribute('href')?.slice(1) ?? '';
+            pending = sectionIds.has(id) ? id : '';
+            sync();
+          });
+        }
+        // Ручная прокрутка или клавиатура отменяют ожидание якоря
+        for (const type of ['wheel', 'touchstart', 'keydown']) {
+          window.addEventListener(
+            type,
+            () => {
+              if (pending !== null) {
+                pending = null;
+                schedule();
+              }
+            },
+            { passive: true },
+          );
+        }
+
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', schedule);
+        sync();
+
+        // Плавные переходы по якорям включаются при первом взаимодействии, а не при загрузке:
+        // браузер доскролливает к якорю из адреса уже после load, и этот переход должен быть мгновенным.
+        const enableSmooth = () => {
+          document.documentElement.classList.add('is-ready');
+          for (const type of ['pointerdown', 'keydown', 'touchstart']) {
+            window.removeEventListener(type, enableSmooth);
+          }
+        };
+        for (const type of ['pointerdown', 'keydown', 'touchstart']) {
+          window.addEventListener(type, enableSmooth, { passive: true });
+        }
+      }
+    </script>
+  </body>
+</html>

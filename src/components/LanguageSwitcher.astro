@@ -1,0 +1,98 @@
+---
+import { translations, switcherOrder } from '../i18n/index.ts';
+import { localePath } from '../lib/urls.ts';
+import type { Locale } from '../config/site.ts';
+
+interface Props {
+  locale: Locale;
+  /** Название навигации на текущем языке. */
+  label: string;
+  /**
+   * В шапке — ориентир навигации. В подвале — группа с тем же названием,
+   * чтобы на странице не было двух неразличимых ориентиров «Язык».
+   */
+  landmark?: 'nav' | 'group';
+}
+
+const { locale, label, landmark = 'nav' } = Astro.props;
+const Tag = landmark === 'group' ? 'div' : 'nav';
+const role = landmark === 'group' ? 'group' : undefined;
+---
+
+<Tag class="lang-switch" role={role} aria-label={label}>
+  <ul class="lang-switch__list">
+    {
+      switcherOrder.map((code) => {
+        const path = localePath(code);
+        return (
+          <li>
+            <a
+              class="lang-switch__link"
+              href={path}
+              data-lang-link={code}
+              data-base={path}
+              hreflang={code}
+              lang={code}
+              aria-current={code === locale ? 'true' : undefined}
+            >
+              <span class="lang-switch__code" aria-hidden="true">{translations[code].shortName}</span>
+              <span class="sr-only">{translations[code].nativeName}</span>
+            </a>
+          </li>
+        );
+      })
+    }
+  </ul>
+</Tag>
+
+<style>
+  .lang-switch__list {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .lang-switch__list li {
+    display: flex;
+  }
+
+  .lang-switch__list li + li {
+    border-left: 1px solid var(--line-strong);
+  }
+
+  .lang-switch__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0.35rem;
+    color: var(--ink-3);
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .lang-switch__link:hover {
+    color: var(--ink);
+  }
+
+  .lang-switch__link[aria-current='true'] {
+    position: relative;
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  .lang-switch__link[aria-current='true']::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    width: 1.15rem;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--emerald);
+    transform: translateX(-50%);
+  }
+</style>

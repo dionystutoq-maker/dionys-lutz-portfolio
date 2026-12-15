@@ -1,0 +1,349 @@
+/* ============================================================================
+   Глобальные стили: токены, база, общие блоки (кнопки, контейнер, секции).
+   Компонентные стили живут рядом с компонентами.
+   ========================================================================== */
+
+/* ---------- Шрифт Manrope (OFL, файл лицензии рядом с файлами шрифта) ---------- */
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../assets/fonts/manrope-latin-var.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../assets/fonts/manrope-cyrillic-var.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* ---------- Токены ---------- */
+:root {
+  color-scheme: light;
+
+  /*
+   * Плотный тёплый камень вместо почти белого молока (фон темнее примерно на 10%).
+   * Токены подобраны в OKLCH: тот же оттенок, меньше светлота, поэтому контраст текста
+   * остаётся высоким (минимум 5,4:1 для основного текста на любой поверхности).
+   */
+  --bg: #e2ddd2;
+  --bg-card: #efebdf;
+  --bg-soft: #d9d2c3;
+  --bg-dark: #191d21;
+  --bg-dark-2: #262b30;
+  --ink: #1a1e22;
+  --ink-2: #3d4349;
+  --ink-3: #4a5055;
+  --line: #cfc5b1;
+  --line-strong: #b3a589;
+  /* …глубокий изумруд для основных действий… */
+  --emerald: #0b5c45;
+  --emerald-dark: #084837;
+  --emerald-tint: #cddad3;
+  --emerald-ink: #0a4f3c;
+  /* …и красный только в монограмме DL. */
+  --red: #d2372b;
+  --red-dark: #b82b20;
+
+  /* Светлая «бумага» для тёмных поверхностей: букв монограммы и кнопок на изумрудном фоне */
+  --cream: #f4f0e8;
+  --white: #fff;
+  --on-dark: #efeae0;
+  --on-dark-2: #c9cdcc;
+
+  --font-sans: 'Manrope', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  --radius-s: 12px;
+  --radius-m: 16px;
+  --radius-l: 24px;
+
+  /* Тени глубже: на тёмном фоне карточки держатся не только контуром */
+  --shadow-card: 0 1px 2px rgba(20, 24, 28, 0.06), 0 14px 30px -16px rgba(20, 24, 28, 0.24);
+  --shadow-float: 0 2px 6px rgba(20, 24, 28, 0.08), 0 36px 70px -32px rgba(20, 24, 28, 0.5);
+  --shadow-deep: 0 1px 2px rgba(20, 24, 28, 0.1), 0 18px 36px -18px rgba(20, 24, 28, 0.38), 0 48px 96px -36px rgba(20, 24, 28, 0.55);
+
+  --gutter: 20px;
+  --header-h: 56px;
+  --focus: var(--ink);
+}
+
+/* ---------- База ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--bg);
+}
+
+/* Плавные переходы по якорям включаются при первом взаимодействии посетителя (класс ставит
+   скрипт в Base.astro): открытие страницы по ссылке с якорем всегда срабатывает мгновенно */
+@media (prefers-reduced-motion: no-preference) {
+  html.is-ready {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+  /* Двойное касание по кнопкам декора (щенок, мячик) не масштабирует страницу */
+  touch-action: manipulation;
+}
+
+/*
+ * Слой снегопада (canvas в Decor.astro) лежит прямо над фоном и позади содержимого:
+ * хлопья проходят за текстом и никогда не мешают читать. Для этого основные части
+ * страницы подняты над canvas, но остаются ниже шапки (z-index 40) и декоративных слоёв.
+ */
+body > main,
+body > footer {
+  position: relative;
+  z-index: 1;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+/* Видимый фокус с клавиатуры. На тёмных поверхностях --focus переопределяется на светлый. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--emerald);
+  color: var(--white);
+}
+
+/* ---------- Утилиты ---------- */
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--on-dark);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+  --focus: var(--cream);
+  outline-offset: 2px;
+}
+
+.container {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --header-h: 72px;
+  }
+}
+
+.section {
+  padding-block: clamp(2.75rem, 7vw, 5.5rem);
+  scroll-margin-top: calc(var(--header-h) + 12px);
+}
+
+.section__head {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.section__title {
+  font-size: clamp(1.75rem, 1.25rem + 2.4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.section__intro {
+  max-width: 36rem;
+  color: var(--ink-2);
+}
+
+@media (min-width: 900px) {
+  .section__head {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: end;
+    gap: 2rem;
+  }
+  .section__intro {
+    justify-self: end;
+    text-align: right;
+    max-width: 28rem;
+  }
+}
+
+/* ---------- Кнопки ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 52px;
+  padding: 0.8rem 1.375rem;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.btn svg {
+  flex: none;
+  transition: transform 0.2s ease;
+}
+
+.btn:hover svg {
+  transform: translate(2px, -2px);
+}
+
+.btn--down:hover svg {
+  transform: translateY(2px);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--lg {
+  min-height: 58px;
+  padding-inline: 1.75rem;
+  font-size: 1.125rem;
+}
+
+.btn--sm {
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn--primary {
+  background: var(--emerald);
+  color: var(--white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 22px -12px rgba(11, 92, 69, 0.7);
+}
+.btn--primary:hover {
+  background: var(--emerald-dark);
+}
+
+/* Светлая кнопка для тёмных поверхностей. */
+.btn--light {
+  background: var(--cream);
+  color: var(--emerald-ink);
+}
+.btn--light:hover {
+  background: var(--white);
+}
+
+.btn--secondary {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn--secondary:hover {
+  background: var(--bg-card);
+  border-color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

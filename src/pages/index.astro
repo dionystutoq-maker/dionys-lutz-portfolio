@@ -1,0 +1,94 @@
+---
+/**
+ * Корневой адрес: сохранённый выбор → язык браузера → английский.
+ * Редирект выполняет маленький инлайн-скрипт в <head>, чтобы страница не успела показаться.
+ */
+import { siteConfig } from '../config/site.ts';
+import '../config/validate.ts';
+import { getTranslation, toLocale } from '../i18n/index.ts';
+import { localePath } from '../lib/urls.ts';
+
+const urls: Record<string, string> = Object.fromEntries(siteConfig.locales.map((code) => [code, localePath(code)]));
+const fallback = urls[siteConfig.defaultLocale] ?? '/';
+const languages = siteConfig.locales.map((code) => ({
+  code,
+  path: urls[code] ?? '/',
+  name: getTranslation(toLocale(code)).nativeName,
+}));
+
+// Скрипт собирается строкой: фигурные скобки внутри не должны попасть в шаблонные выражения Astro.
+const redirect = `(function () {
+  var current = document.currentScript;
+  if (!current) return;
+  var urls = JSON.parse(current.getAttribute('data-urls') || '{}');
+  var supported = Object.keys(urls);
+  var saved = '';
+  try { saved = localStorage.getItem('dl_lang') || ''; } catch (e) {}
+  if (supported.indexOf(saved) === -1) {
+    saved = '';
+    var cookie = document.cookie.match(/(?:^|;\\s*)dl_lang=([^;]*)/);
+    if (cookie) {
+      try { saved = decodeURIComponent(cookie[1]); } catch (e2) { saved = ''; }
+    }
+  }
+  var target = supported.indexOf(saved) !== -1 ? saved : '';
+  if (!target) {
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < list.length && !target; i++) {
+      var code = String(list[i]).toLowerCase().split('-')[0];
+      if (supported.indexOf(code) !== -1) target = code;
+    }
+  }
+  var url = urls[target] || current.getAttribute('data-fallback') || '/';
+  window.location.replace(url + window.location.search + window.location.hash);
+})();`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{siteConfig.name}</title>
+    <script is:inline data-urls={JSON.stringify(urls)} data-fallback={fallback} set:html={redirect} />
+    <noscript><meta http-equiv="refresh" content={`0; url=${fallback}`} /></noscript>
+    <style is:inline>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-content: center;
+        gap: 16px;
+        padding: 24px;
+        background: #e2ddd2;
+        color: #1a1e22;
+        font: 500 17px/1.5 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+      }
+      a {
+        color: #0b5c45;
+        font-weight: 700;
+        margin-inline: 8px;      }
+    </style>
+  </head>
+  <body>
+    <h1>{siteConfig.name}</h1>
+    <p>
+      {
+        languages.map((language, index) => (
+          <Fragment>
+            {index > 0 && ' · '}
+            <a href={language.path} hreflang={language.code} lang={language.code}>
+              {language.name}
+            </a>
+          </Fragment>
+        ))
+      }
+    </p>
+  </body>
+</html>
