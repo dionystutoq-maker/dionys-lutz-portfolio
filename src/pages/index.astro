@@ -2,11 +2,19 @@
 /**
  * Корневой адрес: сохранённый выбор → язык браузера → английский.
  * Редирект выполняет маленький инлайн-скрипт в <head>, чтобы страница не успела показаться.
+ *
+ * Сама страница не индексируется, но остаётся главной для всех, кто приходит снаружи:
+ * поисковики ищут на ней фавиконку и коды подтверждения, мессенджеры — карточку ссылки.
+ * Поэтому здесь те же иконки и карточка ссылки, что на языковых страницах.
  */
 import { siteConfig } from '../config/site.ts';
 import '../config/validate.ts';
 import { getTranslation, toLocale } from '../i18n/index.ts';
-import { localePath } from '../lib/urls.ts';
+import { absoluteUrl, localePath } from '../lib/urls.ts';
+import { THEME_COLOR } from '../lib/favicons.ts';
+import AppIcons from '../components/AppIcons.astro';
+import SiteVerification from '../components/SiteVerification.astro';
+import SocialCard from '../components/SocialCard.astro';
 
 const urls: Record<string, string> = Object.fromEntries(siteConfig.locales.map((code) => [code, localePath(code)]));
 const fallback = urls[siteConfig.defaultLocale] ?? '/';
@@ -15,6 +23,10 @@ const languages = siteConfig.locales.map((code) => ({
   path: urls[code] ?? '/',
   name: getTranslation(toLocale(code)).nativeName,
 }));
+
+/** Карточка ссылки в корне — на языке по умолчанию, как у страницы, на которую попадёт новый посетитель. */
+const defaultLocale = toLocale(siteConfig.defaultLocale);
+const otherLocales = siteConfig.locales.filter((code) => code !== defaultLocale);
 
 // Скрипт собирается строкой: фигурные скобки внутри не должны попасть в шаблонные выражения Astro.
 const redirect = `(function () {
@@ -45,14 +57,18 @@ const redirect = `(function () {
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={defaultLocale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>{siteConfig.name}</title>
+    <meta name="theme-color" content={THEME_COLOR} />
     <script is:inline data-urls={JSON.stringify(urls)} data-fallback={fallback} set:html={redirect} />
     <noscript><meta http-equiv="refresh" content={`0; url=${fallback}`} /></noscript>
+    <AppIcons />
+    <SiteVerification />
+    <SocialCard url={absoluteUrl('/')} locale={defaultLocale} alternates={otherLocales} />
     <style is:inline>
       body {
         margin: 0;

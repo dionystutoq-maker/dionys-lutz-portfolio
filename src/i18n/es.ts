@@ -7,10 +7,11 @@ export const es = {
   ogLocale: 'es_ES',
 
   meta: {
-    title: 'Dionys Lutz — sitios web, bots de Telegram y asistentes de IA',
+    // Title — las búsquedas de los clientes y el nombre; description — los mismos servicios desarrollados, con precios «desde»
+    title: 'Bots de Telegram, landing pages y asistentes de IA — Dionys Lutz',
     // {price:id de servicio} se sustituye por el precio de src/config/site.ts (src/lib/links.ts, fillPrices)
     description:
-      'Sitios web y bots que convierten visitas en solicitudes: bots de Telegram desde {price:tg-bot}, landing pages desde {price:landing}, asistentes de IA desde {price:ai-assistant}, marketing y especialista IT por hora.',
+      'Desarrollo de bots de Telegram, landing pages y sitios web llave en mano, asistentes de IA para negocios, marketing y automatización. Bot desde {price:tg-bot}, landing desde {price:landing}, asistente de IA desde {price:ai-assistant}.',
     ogTitle: 'Sitios web y bots que convierten visitas en solicitudes',
     ogDescription:
       'Te ayudo a explicar el valor de tu servicio, responder las preguntas de tus clientes y entregarte una solicitud lista para atender.',

@@ -1,0 +1,45 @@
+---
+/**
+ * Карточка ссылки для Telegram, WhatsApp и соцсетей: Open Graph и Twitter Cards.
+ *
+ * Одна и та же разметка — на страницах языков и в корне сайта, поэтому превью с портретом и
+ * предложением есть у любой ссылки на сайт. Картинка превью — public/og/<язык>.jpg (1200×630),
+ * тексты — из словаря языка страницы.
+ */
+import { siteConfig } from '../config/site.ts';
+import type { Locale } from '../config/site.ts';
+import { translations } from '../i18n/index.ts';
+import { OG_IMAGE, ogImagePath } from '../lib/seo.ts';
+import { absoluteUrl } from '../lib/urls.ts';
+
+interface Props {
+  /** Адрес страницы целиком — тот же, что в canonical. */
+  url: string;
+  /** Язык карточки: заголовок, описание, локаль и превью — на нём. */
+  locale: Locale;
+  /** Остальные языки сайта: их локали уходят в og:locale:alternate. */
+  alternates?: readonly Locale[];
+}
+
+const { url, locale, alternates = [] } = Astro.props;
+const t = translations[locale];
+const image = absoluteUrl(ogImagePath(locale));
+---
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={siteConfig.name} />
+<meta property="og:locale" content={t.ogLocale} />
+{alternates.map((code) => <meta property="og:locale:alternate" content={translations[code].ogLocale} />)}
+<meta property="og:url" content={url} />
+<meta property="og:title" content={t.meta.ogTitle} />
+<meta property="og:description" content={t.meta.ogDescription} />
+<meta property="og:image" content={image} />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content={String(OG_IMAGE.width)} />
+<meta property="og:image:height" content={String(OG_IMAGE.height)} />
+<meta property="og:image:alt" content={t.meta.ogImageAlt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={t.meta.ogTitle} />
+<meta name="twitter:description" content={t.meta.ogDescription} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={t.meta.ogImageAlt} />

@@ -7,7 +7,11 @@ import type { Locale } from '../config/site.ts';
 import { getTranslation } from '../i18n/index.ts';
 import { absoluteUrl, localePath } from '../lib/urls.ts';
 import { fillPrices } from '../lib/links.ts';
-import { OG_IMAGE, ogImagePath, structuredData } from '../lib/seo.ts';
+import { structuredData } from '../lib/seo.ts';
+import { THEME_COLOR } from '../lib/favicons.ts';
+import AppIcons from '../components/AppIcons.astro';
+import SiteVerification from '../components/SiteVerification.astro';
+import SocialCard from '../components/SocialCard.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import Decor from '../components/Decor.astro';
@@ -23,7 +27,8 @@ interface Props {
 const { locale, path, noindex = false } = Astro.props;
 const t = getTranslation(locale);
 const canonical = absoluteUrl(path);
-const ogImage = absoluteUrl(ogImagePath(locale));
+/** Остальные языки сайта — для og:locale:alternate. */
+const otherLocales = siteConfig.locales.filter((code) => code !== locale);
 /** Описание страницы с ценами из конфига: в словаре на их месте {price:id услуги}. */
 const description = fillPrices(t.meta.description, locale);
 /** Schema.org для поисковиков. «<» экранируется, чтобы текст не мог закрыть тег <script>. */
@@ -38,12 +43,11 @@ const jsonLd = JSON.stringify(structuredData(locale)).replace(/</g, '\\u003c');
     <title>{t.meta.title}</title>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#e2ddd2" />
+    <meta name="theme-color" content={THEME_COLOR} />
     <meta name="color-scheme" content="light" />
 
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <AppIcons />
+    <SiteVerification />
 
     <link rel="preload" href={latinFont} as="font" type="font/woff2" crossorigin />
     {locale === 'ru' && <link rel="preload" href={cyrillicFont} as="font" type="font/woff2" crossorigin />}
@@ -59,21 +63,7 @@ const jsonLd = JSON.stringify(structuredData(locale)).replace(/</g, '\\u003c');
           ))}
           <link rel="alternate" hreflang="x-default" href={absoluteUrl(localePath(siteConfig.defaultLocale))} />
 
-          <meta property="og:type" content="website" />
-          <meta property="og:site_name" content={siteConfig.name} />
-          <meta property="og:locale" content={t.ogLocale} />
-          <meta property="og:url" content={canonical} />
-          <meta property="og:title" content={t.meta.ogTitle} />
-          <meta property="og:description" content={t.meta.ogDescription} />
-          <meta property="og:image" content={ogImage} />
-          <meta property="og:image:type" content="image/jpeg" />
-          <meta property="og:image:width" content={String(OG_IMAGE.width)} />
-          <meta property="og:image:height" content={String(OG_IMAGE.height)} />
-          <meta property="og:image:alt" content={t.meta.ogImageAlt} />
-          <meta name="twitter:card" content="summary_large_image" />
-          <meta name="twitter:title" content={t.meta.ogTitle} />
-          <meta name="twitter:description" content={t.meta.ogDescription} />
-          <meta name="twitter:image" content={ogImage} />
+          <SocialCard url={canonical} locale={locale} alternates={otherLocales} />
 
           <script type="application/ld+json" set:html={jsonLd} />
         </Fragment>

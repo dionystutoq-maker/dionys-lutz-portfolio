@@ -7,10 +7,11 @@ export const en = {
   ogLocale: 'en_US',
 
   meta: {
-    title: 'Dionys Lutz — websites, Telegram bots and AI assistants',
+    // Title — the queries clients type plus the name; description — the same services spelled out, with «from» prices
+    title: 'Telegram bots, landing pages & AI assistants — Dionys Lutz',
     // {price:service id} is replaced with the price from src/config/site.ts (src/lib/links.ts, fillPrices)
     description:
-      'Websites and bots that turn visitors into leads: Telegram bots from {price:tg-bot}, landing pages from {price:landing}, AI assistants from {price:ai-assistant}, marketer and IT specialist hourly.',
+      'Custom Telegram bots, turnkey landing pages and websites, AI assistants for business, marketing and IT automation. Bots from {price:tg-bot}, landing pages from {price:landing}, AI assistants from {price:ai-assistant}.',
     ogTitle: 'Websites and bots that turn visitors into leads',
     ogDescription:
       'I help you explain the value of your service, answer customer questions and hand you a ready-made lead.',

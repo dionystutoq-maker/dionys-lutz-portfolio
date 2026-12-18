@@ -10,9 +10,14 @@
  *  - прямой контакт и соцсети;
  *  - lang, canonical и hreflang;
  *  - Open Graph и Twitter: карточка ссылки на языке страницы с абсолютными адресами;
- *  - структурированные данные Schema.org: персона, услуги с ценами из конфига, контакт;
- *  - robots.txt и sitemap: домен из конфига, в sitemap — только языковые версии со всеми hreflang;
- *  - корневой редирект и страницу 404.
+ *  - структурированные данные Schema.org: персона, услуги с ценами из конфига, сайт и страница, контакт;
+ *  - заголовки: один <h1>, уровни не глубже h3 и без пропусков; у каждой картинки есть alt;
+ *  - title и description: не пустые и не длиннее, чем показывают поисковики;
+ *  - фавиконки и манифест: файлы дошли до сборки, <head> ссылается на каждый;
+ *  - коды подтверждения Google и Яндекса: заданы переменными окружения — есть в <head>, не заданы — тегов нет;
+ *  - robots.txt и sitemap: домен из конфига, в sitemap — только языковые версии со всеми hreflang,
+ *    датой обновления и приоритетом; в robots.txt — секция Яндекса с Clean-param;
+ *  - корневой редирект, страницу 404 и карточку ссылки в корне сайта.
  *
  * Запуск: npm run build && npm run verify
  * Выходной код 0 — все проверки пройдены.
@@ -25,6 +30,12 @@ import { normalizeUsername } from '../src/config/validate.ts';
 import { translations } from '../src/i18n/index.ts';
 import { fillPrices } from '../src/lib/links.ts';
 import { screenshotOf } from '../src/lib/portfolio.mjs';
+import { FAVICONS, FAVICON_FILES, THEME_COLOR } from '../src/lib/favicons.ts';
+
+/** Длина <title>: больше поисковики обрезают многоточием (латиница и кириллица вместе с именем). */
+const TITLE_MAX = 70;
+/** Длина meta description: ключевые запросы и цены должны успеть попасть в сниппет. */
+const DESCRIPTION_MAX = 200;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -83,6 +94,40 @@ const failures = [];
 function check(condition, message) {
   if (!condition) failures.push(message);
   return condition;
+}
+
+/** В <head> есть ссылки на все фавиконки и на манифест. */
+function checkIcons(html, label) {
+  const icons = [
+    [FAVICONS.ico, 'favicon.ico'],
+    [FAVICONS.svg, 'favicon.svg'],
+    [FAVICONS.png48, 'favicon-48.png'],
+    [FAVICONS.apple, 'apple-touch-icon.png'],
+  ];
+  for (const [href, name] of icons) {
+    check(
+      new RegExp(`<link rel="(?:icon|apple-touch-icon)"[^>]*\\shref="${href}"`).test(html),
+      `${label}: в <head> нет ссылки на ${name}.`,
+    );
+  }
+  check(html.includes('<link rel="manifest" href="/manifest.webmanifest"'), `${label}: в <head> нет ссылки на manifest.webmanifest.`);
+}
+
+/**
+ * Коды подтверждения прав на сайт. Значение приходит из переменной окружения (siteConfig.verification):
+ * задано — мета-тег в <head> содержит ровно его, не задано — тега нет.
+ */
+function checkVerification(html, label) {
+  for (const [name, value] of [
+    ['google-site-verification', siteConfig.verification.google],
+    ['yandex-verification', siteConfig.verification.yandex],
+  ]) {
+    const tag = new RegExp(`<meta name="${name}" content="([^"]*)"`).exec(html)?.[1];
+    check(
+      value ? tag === value : tag === undefined,
+      `${label}: мета-тег ${name} ${value ? 'должен содержать код из переменной окружения' : 'не нужен, пока переменная окружения не задана'}.`,
+    );
+  }
 }
 
 const owner = normalizeUsername(siteConfig.contact.telegram);
@@ -220,11 +265,40 @@ for (const locale of siteConfig.locales) {
   }
   const xDefault = /<link rel="alternate" hreflang="x-default" href="([^"]*)"/.exec(html)?.[1];
   check(xDefault === expectedPath(siteConfig.defaultLocale), `/${locale}/: hreflang="x-default" ожидался ${expectedPath(siteConfig.defaultLocale)}, получен ${xDefault}`);
-  check(/<title>[^<]+<\/title>/.test(html), `/${locale}/: пустой <title>.`);
+  // --- title и description: из словаря (description — с ценами из конфига), в длину, которую показывают поисковики
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
+  const pageDescription = metaContent(html, 'description') ?? '';
+  check(title.length > 0 && title.length <= TITLE_MAX, `/${locale}/: длина <title> — ${title.length} символов, допустимо не больше ${TITLE_MAX}.`);
   check(
-    metaContent(html, 'description') === fillPrices(t.meta.description, locale),
+    pageDescription === fillPrices(t.meta.description, locale),
     `/${locale}/: description отличается от словаря (с ценами из конфига).`,
   );
+  check(
+    pageDescription.length <= DESCRIPTION_MAX,
+    `/${locale}/: длина description — ${pageDescription.length} символов, допустимо не больше ${DESCRIPTION_MAX}.`,
+  );
+
+  // --- Заголовки: ровно один <h1>, он открывает страницу, уровни не глубже h3 и не пропускаются
+  const headings = [...html.matchAll(/<(h[1-6])\b[^>]*>/g)].map((match) => Number(match[1][1]));
+  const h1Count = headings.filter((level) => level === 1).length;
+  check(h1Count === 1, `/${locale}/: на странице должен быть ровно один <h1>, найдено ${h1Count}.`);
+  check(headings[0] === 1, `/${locale}/: первый заголовок страницы должен быть <h1>.`);
+  const tooDeep = headings.findIndex((level) => level > 3);
+  check(tooDeep === -1, `/${locale}/: есть заголовок h${headings[tooDeep]} — на странице не должно быть глубже h3.`);
+  const skipped = headings.findIndex((level, index) => index > 0 && level > headings[index - 1] + 1);
+  check(
+    skipped === -1,
+    `/${locale}/: заголовок h${headings[skipped]} идёт сразу после h${headings[skipped - 1]} — уровень пропущен.`,
+  );
+
+  // --- Картинки: у каждой есть alt (у декоративных — пустой)
+  const images = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]);
+  check(images.length > 0, `/${locale}/: на странице нет ни одной картинки.`);
+  check(images.every((tag) => /\salt="[^"]*"/.test(tag)), `/${locale}/: есть <img> без атрибута alt.`);
+
+  // --- Фавиконки в <head> и коды подтверждения прав на сайт
+  checkIcons(html, `/${locale}/`);
+  checkVerification(html, `/${locale}/`);
 
   // --- Open Graph и Twitter: карточка ссылки в Telegram, WhatsApp и соцсетях — на языке страницы, с абсолютными адресами
   const ogImage = `${siteUrl}/og/${locale}.jpg`;
@@ -232,6 +306,13 @@ for (const locale of siteConfig.locales) {
   check(metaContent(html, 'og:type') === 'website', `/${locale}/: og:type должен быть website.`);
   check(metaContent(html, 'og:site_name') === siteConfig.name, `/${locale}/: og:site_name должен быть «${siteConfig.name}».`);
   check(metaContent(html, 'og:locale') === t.ogLocale, `/${locale}/: og:locale ожидался ${t.ogLocale}, получен ${metaContent(html, 'og:locale')}.`);
+  // Остальные языки сайта перечислены как альтернативные локали — в порядке конфига
+  const alternateLocales = [...html.matchAll(/<meta property="og:locale:alternate" content="([^"]*)"/g)].map((match) => match[1]);
+  const expectedAlternates = siteConfig.locales.filter((code) => code !== locale).map((code) => translations[code].ogLocale);
+  check(
+    alternateLocales.join(',') === expectedAlternates.join(','),
+    `/${locale}/: og:locale:alternate ожидались «${expectedAlternates.join(', ')}», получены «${alternateLocales.join(', ')}».`,
+  );
   check(metaContent(html, 'og:url') === expectedPath(locale), `/${locale}/: og:url должен совпадать с canonical.`);
   check(metaContent(html, 'og:title') === t.meta.ogTitle, `/${locale}/: og:title отличается от словаря.`);
   check(metaContent(html, 'og:description') === t.meta.ogDescription, `/${locale}/: og:description отличается от словаря.`);
@@ -239,6 +320,7 @@ for (const locale of siteConfig.locales) {
   check(metaContent(html, 'og:image:alt') === t.meta.ogImageAlt, `/${locale}/: og:image:alt отличается от словаря.`);
   check(metaContent(html, 'twitter:card') === 'summary_large_image', `/${locale}/: twitter:card должен быть summary_large_image.`);
   check(metaContent(html, 'twitter:image') === ogImage, `/${locale}/: twitter:image должен совпадать с og:image.`);
+  check(metaContent(html, 'twitter:image:alt') === t.meta.ogImageAlt, `/${locale}/: twitter:image:alt отличается от словаря.`);
 
   // --- Структурированные данные Schema.org: персона, услуги с ценами из конфига, контакты
   let graph = [];
@@ -275,15 +357,88 @@ for (const locale of siteConfig.locales) {
       item.unit === 'hour' ? spec?.unitCode === 'HUR' : spec?.unitCode === undefined,
       `${label}: unitCode HUR должен быть только у почасовых услуг.`,
     );
+    // Идентификаторы предложения и услуги привязаны к корню сайта: на всех языках это одна сущность
+    check(
+      offer?.['@id'] === `${siteUrl}/#offer-${item.id}` && offer?.itemOffered?.['@id'] === `${siteUrl}/#service-${item.id}`,
+      `${label}: должны быть @id ${siteUrl}/#offer-${item.id} и ${siteUrl}/#service-${item.id}.`,
+    );
   }
+
+  // Сайт и страница: у сайта идентификатор общий для языков, у страницы — свой на каждом языке
+  const website = graph.find((node) => node['@type'] === 'WebSite');
+  const webpage = graph.find((node) => node['@type'] === 'WebPage');
+  check(
+    website?.['@id'] === `${siteUrl}/#website` && website?.name === siteConfig.name && website?.url === `${siteUrl}/`,
+    `/${locale}/: в JSON-LD нет WebSite «${siteConfig.name}» с @id ${siteUrl}/#website.`,
+  );
+  check(
+    webpage?.url === expectedPath(locale) && webpage?.inLanguage === locale && webpage?.name === t.meta.title,
+    `/${locale}/: WebPage в JSON-LD должен описывать эту страницу (${expectedPath(locale)}, inLanguage="${locale}").`,
+  );
+  check(
+    webpage?.isPartOf?.['@id'] === `${siteUrl}/#website` && webpage?.about?.['@id'] === `${siteUrl}/#service`,
+    `/${locale}/: WebPage в JSON-LD должна ссылаться на WebSite (${siteUrl}/#website) и на услуги (${siteUrl}/#service).`,
+  );
+  check(
+    service?.logo?.url === `${siteUrl}${FAVICONS.png512}`,
+    `/${locale}/: logo услуг в JSON-LD должен быть ${siteUrl}${FAVICONS.png512}.`,
+  );
+  check(
+    person?.worksFor?.['@id'] === `${siteUrl}/#service`,
+    `/${locale}/: Person в JSON-LD должна ссылаться на услуги (worksFor ${siteUrl}/#service).`,
+  );
 }
 
-// --- robots.txt и sitemap: домен из конфига; в sitemap — только языковые версии, каждая со всеми hreflang
+// --- robots.txt: домен из конфига; две секции — общая и Яндекса
 const robots = existsSync(join(dist, 'robots.txt')) ? readFileSync(join(dist, 'robots.txt'), 'utf8') : '';
-check(/^User-agent: \*$/m.test(robots), '/robots.txt: нет директивы «User-agent: *».');
-check(/^Allow: \/$/m.test(robots), '/robots.txt: нет директивы «Allow: /».');
-check(robots.includes(`Sitemap: ${siteUrl}/sitemap-index.xml`), `/robots.txt: нет строки «Sitemap: ${siteUrl}/sitemap-index.xml».`);
 
+/** Секции robots.txt: «User-agent» → список [директива, значение] в нижнем регистре имени директивы. */
+function robotsGroups(text) {
+  const groups = new Map();
+  let current = null;
+  for (const raw of text.split('\n')) {
+    // Комментарий до конца строки не входит в синтаксис; кодировка — UTF-8, не байты
+    const line = raw.replace(/#.*$/, '').trim();
+    const colon = line.indexOf(':');
+    if (colon === -1) continue;
+    const field = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (field === 'user-agent') {
+      current = groups.get(value) ?? [];
+      groups.set(value, current);
+    } else if (current) {
+      current.push([field, value]);
+    }
+  }
+  return groups;
+}
+
+const robotsParsed = robotsGroups(robots);
+const everyone = robotsParsed.get('*') ?? [];
+check(
+  everyone.some(([field, value]) => field === 'allow' && value === '/') && !everyone.some(([field]) => field === 'disallow'),
+  '/robots.txt: в секции «User-agent: *» нужно «Allow: /» и ни одного Disallow.',
+);
+// Робот Яндекса читает только свою секцию, когда она есть: в ней повторяется Allow и лежит Clean-param
+const yandexRules = robotsParsed.get('Yandex') ?? [];
+check(yandexRules.length > 0, '/robots.txt: нет секции «User-agent: Yandex».');
+check(
+  yandexRules.some(([field, value]) => field === 'allow' && value === '/') && !yandexRules.some(([field]) => field === 'disallow'),
+  '/robots.txt: в секции Яндекса нужно «Allow: /» и ни одного Disallow.',
+);
+const cleanParam = yandexRules.find(([field]) => field === 'clean-param')?.[1] ?? '';
+check(
+  cleanParam === 'utm_source&utm_medium&utm_campaign&utm_content&utm_term /',
+  `/robots.txt: в секции Яндекса ожидалось «Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term /», получено «${cleanParam}».`,
+);
+// Sitemap — межсекционная директива: ищется в любом месте файла
+const sitemapLines = [...robotsParsed.values()].flat().filter(([field]) => field === 'sitemap').map(([, value]) => value);
+check(
+  sitemapLines.length === 1 && sitemapLines[0] === `${siteUrl}/sitemap-index.xml`,
+  `/robots.txt: нужна ровно одна строка «Sitemap: ${siteUrl}/sitemap-index.xml».`,
+);
+
+// --- sitemap: только языковые версии, каждая со всеми hreflang, датой обновления и приоритетом
 const sitemapIndex = existsSync(join(dist, 'sitemap-index.xml')) ? readFileSync(join(dist, 'sitemap-index.xml'), 'utf8') : '';
 check(sitemapIndex.includes(`<loc>${siteUrl}/sitemap-0.xml</loc>`), '/sitemap-index.xml: нет ссылки на sitemap-0.xml.');
 
@@ -308,12 +463,79 @@ check(
   `/sitemap-0.xml: ожидалось ${siteConfig.locales.length} адресов (только языковые версии, без корня и 404), найдено ${occurrences('<url>')}.`,
 );
 
-// --- Корень: выбор языка
+// Дата обновления — дата последнего изменения исходников (src/lib/last-modified.mjs), одна на все адреса,
+// корректная и не из будущего: поисковики перестают доверять lastmod, если он сдвигается при каждой сборке.
+const lastmods = [...sitemap.matchAll(/<lastmod>([^<]*)<\/lastmod>/g)].map((match) => match[1]);
+const lastmodValid = (value) => !Number.isNaN(Date.parse(value)) && Date.parse(value) <= Date.now();
+check(
+  lastmods.length === siteConfig.locales.length && lastmods.every((value) => value === lastmods[0] && lastmodValid(value)),
+  `/sitemap-0.xml: у каждого адреса должна быть одна и та же корректная <lastmod> не позже текущего момента, получено «${lastmods.join(', ')}».`,
+);
+const priorities = [...sitemap.matchAll(/<priority>([^<]*)<\/priority>/g)].map((match) => match[1]);
+check(
+  priorities.length === siteConfig.locales.length && priorities.every((value) => Number(value) > 0 && Number(value) <= 1),
+  `/sitemap-0.xml: у каждого адреса должен быть <priority> от 0 до 1, получено «${priorities.join(', ')}».`,
+);
+check(
+  lastmods.length > 0 && sitemapIndex.includes(`<lastmod>${lastmods[0]}</lastmod>`),
+  '/sitemap-index.xml: <lastmod> индекса должен совпадать с датой адресов в sitemap-0.xml.',
+);
+
+// --- Фавиконки и манифест: файлы дошли до сборки, в манифесте — имя из конфига и существующие иконки
+for (const file of FAVICON_FILES) {
+  check(existsSync(join(dist, file)), `${file}: нет файла в сборке (перегенерируйте: npm run assets:images -- --icons-only).`);
+}
+let manifest = {};
+try {
+  manifest = JSON.parse(existsSync(join(dist, 'manifest.webmanifest')) ? readFileSync(join(dist, 'manifest.webmanifest'), 'utf8') : '');
+} catch {
+  manifest = {};
+}
+check(
+  manifest.name === siteConfig.name && manifest.short_name === siteConfig.name,
+  `/manifest.webmanifest: name и short_name должны быть «${siteConfig.name}».`,
+);
+check(
+  manifest.theme_color === THEME_COLOR && manifest.background_color === THEME_COLOR,
+  `/manifest.webmanifest: theme_color и background_color должны быть ${THEME_COLOR}.`,
+);
+check(Array.isArray(manifest.icons) && manifest.icons.length >= 2, '/manifest.webmanifest: нужны иконки 192 и 512 px.');
+for (const icon of Array.isArray(manifest.icons) ? manifest.icons : []) {
+  check(
+    typeof icon.src === 'string' && existsSync(join(dist, icon.src)),
+    `/manifest.webmanifest: иконка ${icon?.src} не собрана (нет файла в dist/).`,
+  );
+}
+
+// --- Корень: выбор языка — и главная страница сайта для внешнего мира
 const rootHtml = readFileSync(join(dist, 'index.html'), 'utf8');
 check(rootHtml.includes('data-urls='), '/: в корне нет данных для выбора языка.');
 check(/location\.replace\(/.test(rootHtml), '/: в корне нет редиректа.');
 check(/<noscript><meta http-equiv="refresh"/.test(rootHtml), '/: нет запасного редиректа без JavaScript.');
 check(existsSync(join(dist, '404.html')), '/: не собрана страница 404.html.');
+
+// Поисковики ищут фавиконку и коды подтверждения на главной — в корне; мессенджеры делают карточку ссылки
+// из корня, когда ему отправляют адрес сайта целиком. Карточка — на языке по умолчанию.
+const rootDefault = translations[siteConfig.defaultLocale];
+const rootOgImage = `${siteUrl}/og/${siteConfig.defaultLocale}.jpg`;
+check(rootHtml.includes(`<html lang="${siteConfig.defaultLocale}"`), `/: у <html> нет lang="${siteConfig.defaultLocale}".`);
+check(/<meta name="robots" content="noindex"/.test(rootHtml), '/: корень должен остаться закрытым от индексации (noindex).');
+checkIcons(rootHtml, '/');
+checkVerification(rootHtml, '/');
+check(metaContent(rootHtml, 'og:type') === 'website', '/: og:type должен быть website.');
+check(metaContent(rootHtml, 'og:site_name') === siteConfig.name, `/: og:site_name должен быть «${siteConfig.name}».`);
+check(metaContent(rootHtml, 'og:locale') === rootDefault.ogLocale, `/: og:locale ожидался ${rootDefault.ogLocale}, получен ${metaContent(rootHtml, 'og:locale')}.`);
+check(metaContent(rootHtml, 'og:url') === `${siteUrl}/`, `/: og:url должен быть ${siteUrl}/.`);
+check(metaContent(rootHtml, 'og:title') === rootDefault.meta.ogTitle, '/: og:title отличается от словаря языка по умолчанию.');
+check(
+  metaContent(rootHtml, 'og:description') === rootDefault.meta.ogDescription,
+  '/: og:description отличается от словаря языка по умолчанию.',
+);
+check(metaContent(rootHtml, 'og:image') === rootOgImage, `/: og:image ожидался ${rootOgImage}, получен ${metaContent(rootHtml, 'og:image')}.`);
+check(
+  metaContent(rootHtml, 'twitter:card') === 'summary_large_image' && metaContent(rootHtml, 'twitter:image') === rootOgImage,
+  '/: в корне должна быть Twitter-карточка summary_large_image с той же картинкой.',
+);
 
 // --- Отчёт
 console.log('');
@@ -327,6 +549,13 @@ for (const locale of siteConfig.locales) {
 console.log('');
 console.log(`Получатель заявок: @${leadsBot || owner}${leadsBot ? ' (бот заявок из конфига)' : ' — поле leadsBot.username пустое'}`);
 console.log(`Домен: ${siteUrl} — canonical, hreflang, Open Graph, robots.txt и sitemap собраны с ним`);
+const { google, yandex } = siteConfig.verification;
+console.log(
+  google || yandex
+    ? `Подтверждение прав на сайт: Google — ${google ? 'мета-тег в <head>' : 'код не задан'}; Яндекс — ${yandex ? 'мета-тег в <head>' : 'код не задан'}`
+    : 'Подтверждение прав на сайт: коды Google и Яндекса не заданы — мета-тегов в <head> нет',
+);
+console.log(`Дата обновления в sitemap (lastmod): ${lastmods[0] ?? 'отсутствует'}`);
 
 if (failures.length) {
   console.error('');

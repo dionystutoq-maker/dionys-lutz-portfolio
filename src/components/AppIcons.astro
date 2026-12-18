@@ -1,0 +1,17 @@
+---
+/**
+ * Иконки сайта в <head>: вкладка браузера, домашний экран телефона, выдача Google и Яндекс.
+ *
+ * Один и тот же набор стоит на страницах языков и в корне сайта: Google берёт фавиконку для выдачи
+ * с главной страницы (корня) и идёт от неё по redirect'ам — без иконки в корне её в выдаче не будет.
+ *
+ * Файлы в public/ генерирует scripts/generate-images.mjs (`npm run assets:images`); список — src/lib/favicons.ts.
+ */
+import { FAVICONS } from '../lib/favicons.ts';
+---
+
+<link rel="icon" href={FAVICONS.ico} sizes="16x16 32x32 48x48" />
+<link rel="icon" href={FAVICONS.svg} type="image/svg+xml" />
+<link rel="icon" href={FAVICONS.png48} type="image/png" sizes="48x48" />
+<link rel="apple-touch-icon" href={FAVICONS.apple} sizes="180x180" />
+<link rel="manifest" href="/manifest.webmanifest" />

@@ -15,12 +15,14 @@ npm run dev          # сервер разработки: http://localhost:4321
 npm run build        # production-сборка в dist/
 npm run preview      # локальный показ собранного сайта
 npm run check        # проверка типов (astro check)
-npm run verify       # проверка собранного сайта: ссылки, черновки, canonical, hreflang, OG, JSON-LD, robots.txt, sitemap, разметка виджета щенка (сначала build)
+npm run verify       # проверка собранного сайта: ссылки, черновики, title и description, заголовки и alt, canonical, hreflang, OG, JSON-LD, иконки и манифест, коды подтверждения, robots.txt, sitemap, разметка виджета щенка (сначала build)
 npm test             # check + build + verify одной командой
 ```
 
 Для Node.js нужна версия 22.23.4 или новее. В PowerShell, если политика выполнения блокирует `npm.ps1`,
 вызовывайте `npm.cmd` (например, `npm.cmd run dev`).
+
+Переменные окружения сайта — адрес домена и коды подтверждения в Google и Яндекс — описаны в [`.env.example`](.env.example).
 
 Браузерный тест щенка (Three.js / WebGL) запускается отдельно — ему нужны Chrome или Edge:
 
@@ -42,10 +44,12 @@ npm run build && node scripts/test-puppy.mjs   # --shots каталог — ск
 | Цвета, шрифты, отступы | `src/styles/global.css` (переменные в `:root`) |
 | Снегопад, снежные шапки, щенок, меню «Оформление» | `src/components/Decor.astro`, `src/styles/decor.css`, `src/scripts/decor/` |
 | Оформление блоков | `src/components/*.astro` |
-| Превью ссылки (OG) и иконки | `public/og/*.jpg`, `public/favicon.*`, `public/apple-touch-icon.png` |
+| Превью ссылки (OG) | `public/og/*.jpg` — с текстами словаря; перегенерация `npm run assets:images` |
+| Фавиконки, иконки приложения и манифест | Список файлов и цвет темы — `src/lib/favicons.ts`; сами картинки генерирует `npm run assets:icons`; манифест собирается при сборке (`src/pages/manifest.webmanifest.ts`) |
 | Домен сайта | `src/config/site.ts` → `url` (на хостинге можно переопределить переменной `PUBLIC_SITE_URL`) |
-| Структурированные данные для Google (Schema.org) | `src/lib/seo.ts` — собираются из конфига и словарей, руками не пишутся |
-| robots.txt и sitemap | `src/pages/robots.txt.ts` и `@astrojs/sitemap` в `astro.config.mjs` — оба генерируются из домена |
+| Подтверждение сайта в Google и Яндекс | Переменные окружения `PUBLIC_GOOGLE_SITE_VERIFICATION` и `PUBLIC_YANDEX_VERIFICATION` — см. `.env.example`; пока не заданы, мета-тегов в `<head>` нет |
+| Структурированные данные для Google и Яндекс (Schema.org) | `src/lib/seo.ts` — собираются из конфига и словарей, руками не пишутся |
+| robots.txt и sitemap | `src/pages/robots.txt.ts` и `@astrojs/sitemap` в `astro.config.mjs` — оба генерируются из домена; дата обновления в sitemap — `src/lib/last-modified.mjs` |
 
 ### Цены
 
@@ -128,16 +132,50 @@ leadsBot: { username: '' },
 
 - **В коде** — замените строку `'https://dionys-lutz.vercel.app'` в `src/config/site.ts` на свой домен (без завершающего слеша) и соберите сайт заново.
 - **Без правки кода** — задайте на хостинге переменную окружения `PUBLIC_SITE_URL` (например, `https://dionys-lutz.ru`); она имеет приоритет.
+  На Vercel: **Project → Settings → Environment Variables → Add New**, после чего нужен новый деплой — адрес подставляется при сборке.
+  Локально ту же переменную можно положить в файл `.env` в корне проекта (образец — `.env.example`; сам `.env` в репозиторий не попадает).
 
 Неверный формат адреса (не `https://…`, с путём или со слешем в конце) останавливает сборку с пояснением (`src/config/validate.ts`).
 Сборка и `npm run verify` должны видеть один и тот же домен: если собрать с одной переменной `PUBLIC_SITE_URL`, а проверять с другой, verify сообщит о расхождении.
 
+### Подтверждение прав на сайт (Google Search Console и Яндекс Вебмастер)
+
+Обе службы ищут код подтверждения в мета-теге **главной страницы сайта** (в корне), поэтому теги выводятся в `<head>`
+каждой страницы, включая корень. Коды приходят из переменных окружения (`src/config/site.ts`, поле `verification`):
+
+| Переменная | Где взять код |
+| --- | --- |
+| `PUBLIC_GOOGLE_SITE_VERIFICATION` | Google Search Console → добавить ресурс «Префикс URL» → способ подтверждения «**HTML-тег**» → скопировать **только значение** атрибута `content` |
+| `PUBLIC_YANDEX_VERIFICATION` | Яндекс Вебмастер → добавить сайт → способ «**Мета-тег**» → скопировать **только значение** атрибута `content` (16 символов) |
+
+Пока переменная не задана, мета-тега в разметке нет. Если вставить в переменную весь тег или имя HTML-файла,
+сборка остановится с пояснением. Для адреса вида `*.vercel.app` в Google доступен только способ «URL-префикс»
+(DNS чужого домена недоступен); после подключения своего домена удобнее ресурс типа «Домен» с DNS-записью TXT —
+он подтверждает сразу все поддомены и переменной не требует.
+
 ### Индексация в поисковиках
 
-- `robots.txt` (`src/pages/robots.txt.ts`) разрешает всё (`User-agent: *` / `Allow: /`) и указывает на `Sitemap: <домен>/sitemap-index.xml`.
-- `sitemap-index.xml` → `sitemap-0.xml` собирает `@astrojs/sitemap`: только `/ru/`, `/en/`, `/es/`, у каждого адреса — `hreflang` всех языков и `x-default`. Корень `/` (выбор языка) и 404 в sitemap не попадают.
-- На каждой странице в `<head>`: canonical, `rel="alternate" hreflang` (ru, en, es, x-default), Open Graph и Twitter-карточка с превью `public/og/<язык>.jpg`, а также JSON-LD (`src/lib/seo.ts`): `Person` (Дионис) и `ProfessionalService` (услуги с ценами «от» в USD, контакты, соцсети). В JSON-LD попадают только данные из `src/config/site.ts` и словарей.
-- Корень `/` помечен `noindex` и перенаправляет посетителя на язык; в Google попадают языковые страницы.
+- `robots.txt` (`src/pages/robots.txt.ts`) состоит из двух секций. Общая — `User-agent: *` / `Allow: /` — для Google, Bing
+  и остальных роботов. Отдельная `User-agent: Yandex` — для Яндекса: он читает только «свою» секцию, поэтому в ней
+  повторено `Allow: /` и лежит директива `Clean-param` (страницы, отличающиеся только UTM-метками, — одна страница).
+  Адрес `Sitemap: <домен>/sitemap-index.xml` общий.
+- `sitemap-index.xml` → `sitemap-0.xml` собирает `@astrojs/sitemap`: только `/ru/`, `/en/`, `/es/`, у каждого адреса —
+  `hreflang` всех языков, `x-default`, приоритет и дата обновления `<lastmod>`. Дата — последняя запись в истории git,
+  затронувшая `src/` или `public/` (`src/lib/last-modified.mjs`), а не время сборки: иначе она менялась бы при каждом
+  деплое без изменений на странице, и поисковики перестали бы ей верить. Корень `/` (выбор языка) и 404 в sitemap не попадают.
+- `title` и `description` каждой страницы — коммерческие: услуги, которые ищут клиенты, и имя; цены в description
+  подставляются из конфига через `{price:id услуги}`.
+- На каждой странице в `<head>`: canonical, `rel="alternate" hreflang` (ru, en, es, x-default), Open Graph (включая
+  `og:locale:alternate`) и Twitter-карточка с превью `public/og/<язык>.jpg`, а также JSON-LD (`src/lib/seo.ts`):
+  `Person` (Дионис), `ProfessionalService` с `OfferCatalog` (все услуги с ценами «от» в USD, контакты, соцсети),
+  `WebSite` и `WebPage`. В JSON-LD попадают только данные из `src/config/site.ts` и словарей.
+- Иерархия заголовков: один `<h1>` на страницу (первый экран), `<h2>` — разделы, `<h3>` — услуги, проекты и способы связи.
+- Корень `/` помечен `noindex` и перенаправляет посетителя на язык; в Google попадают языковые страницы. При этом корень
+  остаётся главной страницей для всех, кто приходит снаружи: поисковики ищут на нём фавиконку и коды подтверждения,
+  мессенджеры делают из него карточку ссылки, когда отправляют адрес сайта целиком. Поэтому в корне есть иконки
+  и карточка ссылки на языке по умолчанию.
+- Появление в выдаче — не мгновенное: после добавления в Search Console и Вебмастер страницы обычно попадают в поиск
+  за несколько дней (Яндекс) и от нескольких дней до нескольких недель (Google).
 
 ### Тексты и черновики сообщений
 
@@ -152,11 +190,30 @@ draft: 'Дионис, привет! Интересует лендинг от {pr
 
 ### Превью ссылки и иконки
 
-Картинки в `public/` уже сгенерированы. Перегенерировать после смены заголовка, цен, портрета или монограммы:
+Картинки в `public/` уже сгенерированы. Перегенерировать после смены заголовка, цен или портрета:
 
 ```bash
 npm install --no-save playwright-core   # нужен установленный Chrome или Edge
 npm run assets:images
+```
+
+Иконки — та же монограмма DL, что в шапке сайта. Список файлов — `src/lib/favicons.ts`; им пользуются `<head>`,
+манифест и проверка сборки, поэтому новый размер иконки добавляется сначала туда:
+
+| Файл | Размер | Кому нужен |
+| --- | --- | --- |
+| `favicon.ico` | 16, 32, 48 px | вкладка браузера, выдача Google и Яндекс |
+| `favicon.svg` | вектор | вкладки с высокой плотностью пикселей |
+| `favicon-48.png` | 48 px | фавиконка Google в выдаче на телефонах (размер, кратный 48) |
+| `apple-touch-icon.png` | 180×180 | экран «Домой» на iPhone и iPad |
+| `icon-192.png`, `icon-512.png` | 192 и 512 px | манифест: экран «Домой» на Android, значок сайта в Chrome |
+| `icon-maskable-512.png` | 512 px, полный квадрат | то же, но лаунчер вырезает из него круг или «каплю» — без просветов по углам |
+
+`manifest.webmanifest` (название, цвета, иконки) собирается при сборке из конфига. После смены монограммы
+достаточно перегенерировать только иконки — превью ссылок при этом не трогаются:
+
+```bash
+npm run assets:icons
 ```
 
 ### Портрет
@@ -238,15 +295,18 @@ WebGL, картинку, клики насквозь, все состояния,
 
 ```
 dist/
-  index.html        ← выбор языка
+  index.html            ← выбор языка (+ фавиконки и карточка ссылки для мессенджеров)
   404.html
-  robots.txt        ← Allow: / и ссылка на sitemap (из домена в конфиге)
-  sitemap-index.xml ← индекс карты сайта
-  sitemap-0.xml     ← /ru/, /en/, /es/ с hreflang и x-default
-  ru/  en/  es/     ← по index.html в каждой папке
-  og/               ← превью ссылки для Telegram и соцсетей
-  portfolio/         ← скриншоты проектов — те же файлы, что в public/portfolio/
-  _astro/           ← стили, скрипт, шрифты и изображения с хешем в имени
+  robots.txt            ← Allow: /, секция Яндекса с Clean-param и ссылка на sitemap (из домена в конфиге)
+  sitemap-index.xml     ← индекс карты сайта
+  sitemap-0.xml         ← /ru/, /en/, /es/ с hreflang, x-default, приоритетом и lastmod
+  manifest.webmanifest  ← название, цвета и иконки сайта
+  favicon.ico  favicon.svg  favicon-48.png  apple-touch-icon.png
+  icon-192.png  icon-512.png  icon-maskable-512.png
+  ru/  en/  es/         ← по index.html в каждой папке
+  og/                   ← превью ссылки для Telegram и соцсетей
+  portfolio/            ← скриншоты проектов — те же файлы, что в public/portfolio/
+  _astro/               ← стили, скрипт, шрифты и изображения с хешем в имени (Vercel отдаёт их с кэшем на год)
 ```
 
 Подойдёт любой хостинг статики: Netlify, Vercel, Cloudflare Pages, GitHub Pages, обычный сервер с nginx.
@@ -255,16 +315,51 @@ dist/
 поэтому сайт работает и на поддомене хостинга, и на своём домене; canonical, hreflang и sitemap указывают
 на домен из `src/config/site.ts`. Перед публикацией проверьте домен и соберите сайт заново.
 
-### Публикация на Vercel
+### Публикация на Vercel — постоянная ссылка
 
-1. Залейте проект в репозиторий GitHub (`main`).
-2. На [vercel.com](https://vercel.com) → **Add New… → Project** → выберите репозиторий → **Deploy** (Astro определяется сам).
-3. Через минуту сайт доступен по адресу вида `https://<проект>.vercel.app`. Каждая отправка в `main` публикуется автоматически.
+1. Проект лежит в репозитории GitHub, ветка `main`.
+2. На [vercel.com](https://vercel.com) войдите через **Continue with GitHub** → **Add New… → Project** →
+   импортируйте репозиторий → **Deploy** (Astro и команда сборки определяются сами, ничего настраивать не нужно).
+3. Примерно через минуту сайт открывается по адресу вида `https://<имя-проекта>.vercel.app` — с любого телефона и ПК.
+   Это статический сайт на бесплатном плане Hobby: он не «засыпает» и не требует сервера.
+4. Каждая отправка в `main` (`git push`) публикует новую версию автоматически.
 
-Если адрес на Vercel отличается от домена в конфиге — задайте в настройках проекта (**Settings → Environment Variables**)
-переменную `PUBLIC_SITE_URL` с нужным адресом и передеплойте, либо впишите адрес в `src/config/site.ts`.
-Чтобы сайт появился в Google, добавьте адрес в [Search Console](https://search.google.com/search-console)
-и отправьте туда `https://<домен>/sitemap-index.xml`.
+Если адрес на Vercel отличается от домена в конфиге (`https://dionys-lutz.vercel.app`) — задайте в настройках проекта
+(**Settings → Environment Variables**, для всех окружений) переменную `PUBLIC_SITE_URL` с точным адресом и
+передеплойте (**Deployments → ⋯ → Redeploy**), либо впишите адрес в `src/config/site.ts`. Сборка и `npm run verify`
+сообщат, если адрес неверный.
+
+На Netlify так же: **Add new site → Import an existing project** → репозиторий → **Deploy**; адрес вида
+`https://<имя>.netlify.app`, переменная `PUBLIC_SITE_URL` задаётся в **Site configuration → Environment variables**.
+
+### Свой домен (когда появится)
+
+**Settings → Domains → Add** → укажите домен и следуйте подсказкам по DNS-записям у регистратора. Затем задайте
+`PUBLIC_SITE_URL=https://ваш-домен` и передеплойте: canonical, hreflang, sitemap и `robots.txt` переключатся на новый
+адрес за одну сборку. В Search Console и Вебмастере добавьте сайт с новым адресом и подтвердите права заново
+(в Вебмастере для старого адреса — «Переезд сайта»).
+
+### Google Search Console
+
+1. [search.google.com/search-console](https://search.google.com/search-console) → **Добавить ресурс** →
+   **Префикс URL** → вставьте адрес сайта точно, с `https://` (например, `https://dionys-lutz.vercel.app`).
+2. Способ подтверждения — **HTML-тег**. Скопируйте из него **только значение** `content` и задайте его на Vercel
+   переменной окружения `PUBLIC_GOOGLE_SITE_VERIFICATION`, затем передеплойте. Вернитесь в Search Console и нажмите
+   **Подтвердить** (коды появляются в `<head>` после нового деплоя).
+3. **Файлы Sitemap** → добавьте `sitemap-index.xml` → **Отправить**.
+4. **Проверка URL** (строка сверху) → вставьте `https://<домен>/ru/` → **Запросить индексирование**; повторите
+   для `/en/` и `/es/`.
+
+### Яндекс Вебмастер
+
+1. [webmaster.yandex.ru](https://webmaster.yandex.ru) → **Добавить сайт** → вставьте `https://<домен>`.
+2. Подтверждение прав — **Мета-тег**. Скопируйте **только значение** `content` (16 символов) → переменная окружения
+   `PUBLIC_YANDEX_VERIFICATION` на Vercel → передеплойте → **Проверить**.
+3. **Настройка индексирования → Файлы Sitemap** → добавьте `https://<домен>/sitemap-index.xml`.
+4. **Индексирование → Переобход страниц** → добавьте по очереди `/ru/`, `/en/`, `/es/`.
+
+Обе службы показывают статус обхода и ошибки в течение первых дней; сами страницы обычно появляются в поиске Яндекса
+через несколько дней, в Google — от нескольких дней до нескольких недель.
 
 ## Проверки
 
@@ -272,22 +367,31 @@ dist/
 - `npm run verify` — по собранному `dist/`: адресат и текст каждой кнопки заказа на трёх языках,
   адреса кнопок демо (в карточке и в окне просмотра), скриншоты проектов (файл дошёл до сборки и вставлен
   с размерами оригинала), прямая ссылка на контакт, соцсети, внутренние ссылки, `lang`, canonical и hreflang,
-  Open Graph и Twitter-карточка, JSON-LD (персона, все услуги с ценами из конфига, контакт), `robots.txt`,
-  sitemap (только языковые версии, hreflang всех языков и x-default), корневой редирект и страница 404.
+  `title` и `description` (из словаря, с ценами, в допустимой длине), заголовки (один `<h1>`, уровни не глубже `h3`
+  и без пропусков), `alt` у всех картинок, фавиконки и манифест (файлы в сборке, ссылки в `<head>`), коды
+  подтверждения Google и Яндекса (соответствуют переменным окружения), Open Graph и Twitter-карточка, JSON-LD
+  (персона, услуги с ценами из конфига, сайт и страница, контакт), `robots.txt` (обе секции, `Clean-param`,
+  sitemap), sitemap (только языковые версии, hreflang всех языков и x-default, `lastmod`, `priority`),
+  корневой редирект, карточку ссылки в корне и страницу 404.
 
 ## Структура
 
 ```
 src/
-  config/site.ts        единый конфиг: домен, языки, контакты, проекты, цены (за проект и за час)
+  config/site.ts        единый конфиг: домен, языки, контакты, проекты, цены (за проект и за час), коды подтверждения
   config/validate.ts    проверка конфига при сборке
   i18n/                 словари ru, en, es и их типы
   lib/links.ts          ссылки на контакт, кнопки заказа, подстановка цен в тексты
   lib/urls.ts           пути языков и абсолютные адреса
   lib/seo.ts            превью ссылки (OG) и структурированные данные Schema.org
+  lib/favicons.ts       список иконок и цвет темы — для <head>, манифеста и проверки сборки
+  lib/last-modified.mjs дата последнего изменения исходников — <lastmod> в sitemap
   lib/portfolio.mjs     скриншоты проектов: адрес и размеры файла из public/portfolio
   layouts/Base.astro    <head>, метаданные, шапка, подвал, скрипт выбора языка
   components/           первый экран, проекты, услуги, контакты, шапка, переключатель
+  components/AppIcons.astro          фавиконки и манифест в <head> (страницы языков и корень)
+  components/SocialCard.astro        Open Graph и Twitter-карточка ссылки
+  components/SiteVerification.astro  мета-теги подтверждения Google и Яндекса
   components/Decor.astro          снег, щенок и меню «Оформление» (+ TennisBall — мячик)
   components/Puppy3DWidget.astro  щенок в 3D: прозрачный холст WebGL и кнопки (силуэт, мячик, динамик)
   styles/global.css     токены, база, кнопки, контейнер
@@ -295,16 +399,19 @@ src/
   scripts/decor/        логика декора: index.ts (настройки), snow.ts, caps.ts
   scripts/decor/puppy/  3D-щенок: model.ts (риг), pose.ts, scene.ts (WebGLRenderer, свет, тени), voice.ts (лай на Web Audio), controller.ts (автомат состояний)
   pages/[lang].astro    страницы /ru/, /en/, /es/
-  pages/index.astro     корень: выбор языка
+  pages/index.astro     корень: выбор языка (+ иконки, коды подтверждения и карточка ссылки)
   pages/robots.txt.ts   robots.txt — генерируется из домена в конфиге
+  pages/manifest.webmanifest.ts  манифест сайта — из конфига и словарей
   pages/404.astro
   assets/               портрет и шрифт Manrope (лицензия OFL.txt)
-astro.config.mjs         site (домен из конфига), i18n, @astrojs/sitemap (sitemap-index.xml с hreflang)
-vercel.json             trailingSlash для Vercel: /ru → /ru/
+astro.config.mjs         site (домен из конфига), i18n, @astrojs/sitemap (sitemap-index.xml с hreflang, lastmod и priority)
+vercel.json             trailingSlash для Vercel (/ru → /ru/) и кэш на год для _astro/
+.env.example            образец переменных окружения: домен и коды подтверждения
 scripts/
   verify-links.mjs      npm run verify
-  generate-images.mjs   npm run assets:images
+  generate-images.mjs   npm run assets:images и npm run assets:icons
   prepare-portrait.mjs  npm run assets:portrait
   test-puppy.mjs        браузерный E2E-тест 3D-щенка (Playwright + Chrome/Edge)
 public/portfolio/        скриншоты проектов — отдаются как есть
+public/                  фавиконки, иконки приложения и превью ссылок og/*.jpg — сгенерированные файлы
 ```

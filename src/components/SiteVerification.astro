@@ -1,0 +1,15 @@
+---
+/**
+ * Подтверждение прав на сайт: мета-теги Google Search Console и Яндекс Вебмастера.
+ *
+ * Обе службы ищут тег на главной странице сайта — в его корне, поэтому компонент стоит и там,
+ * и на каждой языковой версии. Коды приходят из переменных окружения (src/config/site.ts,
+ * `verification`): пока они не заданы, тегов в разметке нет.
+ */
+import { siteConfig } from '../config/site.ts';
+
+const { google, yandex } = siteConfig.verification;
+---
+
+{google && <meta name="google-site-verification" content={google} />}
+{yandex && <meta name="yandex-verification" content={yandex} />}

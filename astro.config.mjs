@@ -2,6 +2,7 @@
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { siteConfig } from './src/config/site.ts';
+import { lastModified } from './src/lib/last-modified.mjs';
 
 /**
  * Все данные (домен, языки, контакты, цены) живут в src/config/site.ts.
@@ -30,6 +31,13 @@ export default defineConfig({
         defaultLocale: siteConfig.defaultLocale,
         locales: Object.fromEntries(siteConfig.locales.map((lang) => [lang, lang])),
       },
+      // Дата обновления — дата последнего коммита, изменившего исходники (src/lib/last-modified.mjs),
+      // а не время сборки: иначе она менялась бы при каждом деплое без изменений на странице.
+      // Уходит в <lastmod> каждого адреса и в сам sitemap-index.xml.
+      lastmod: lastModified(),
+      // <priority> читает Яндекс (Google его не учитывает): три языковые версии одинаково важны —
+      // это одна и та же страница на разных языках.
+      priority: 1,
       // x-default — языком по умолчанию, как и в <head> страниц.
       serialize: (item) => {
         const links = item.links ?? [];

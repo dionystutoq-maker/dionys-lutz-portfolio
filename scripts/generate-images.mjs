@@ -3,13 +3,19 @@
  * Перегенерация растровых картинок, которые лежат в public/ как готовые файлы:
  *   - og/ru.jpg, og/en.jpg, og/es.jpg      — превью ссылки 1200×630 (Telegram, соцсети)
  *   - favicon.ico                          — 16, 32 и 48 px
+ *   - favicon-48.png                       — 48 px (фавиконка Google в выдаче на телефонах)
  *   - apple-touch-icon.png                 — 180×180
+ *   - icon-192.png, icon-512.png           — иконки манифеста (домашний экран Android, Chrome)
+ *   - icon-maskable-512.png                — то же полным квадратом: лаунчер вырезает из него свою фигуру
  *
- * Запуск: npm run assets:images
+ * Список файлов дублируется в src/lib/favicons.ts.
+ *
+ * Запуск: npm run assets:images            — превью ссылок и иконки
+ *         npm run assets:images -- --icons-only   — только иконки (после смены монограммы)
  * Нужны установленный Chrome или Edge и модуль playwright-core:
  *   npm install --no-save playwright-core
  *
- * Скрипт нужен только после смены заголовка, цен, портрета или монограммы.
+ * Превью ссылок нужно перегенерировать после смены заголовка, цен или портрета.
  */
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -147,35 +153,49 @@ async function main() {
     const page = await browser.newPage({ deviceScaleFactor: 1 });
 
     // --- Превью ссылок
-    await mkdir(join(publicDir, 'og'), { recursive: true });
-    for (const locale of siteConfig.locales) {
-      const html = join(work, `og-${locale}.html`);
-      await writeFile(html, ogPage(locale), 'utf8');
-      await page.setViewportSize({ width: 1200, height: 630 });
-      await page.goto(pathToFileURL(html).href);
-      await page.evaluate(() => document.fonts.ready);
-      const out = join(publicDir, 'og', `${locale}.jpg`);
-      await page.screenshot({ path: out, type: 'jpeg', quality: 88 });
-      console.log(`✔ public/og/${locale}.jpg`);
+    if (!process.argv.includes('--icons-only')) {
+      await mkdir(join(publicDir, 'og'), { recursive: true });
+      for (const locale of siteConfig.locales) {
+        const html = join(work, `og-${locale}.html`);
+        await writeFile(html, ogPage(locale), 'utf8');
+        await page.setViewportSize({ width: 1200, height: 630 });
+        await page.goto(pathToFileURL(html).href);
+        await page.evaluate(() => document.fonts.ready);
+        const out = join(publicDir, 'og', `${locale}.jpg`);
+        await page.screenshot({ path: out, type: 'jpeg', quality: 88 });
+        console.log(`✔ public/og/${locale}.jpg`);
+      }
     }
 
     // --- Иконки
     const png = async (size, radius) => {
-      const html = join(work, `icon-${size}.html`);
+      const html = join(work, `icon-${size}-${radius}.html`);
       await writeFile(html, iconPage(size, radius), 'utf8');
       await page.setViewportSize({ width: size, height: size });
       await page.goto(pathToFileURL(html).href);
       return page.screenshot({ type: 'png', omitBackground: true });
     };
 
+    // 48 px используется дважды: внутри favicon.ico и отдельным PNG для мобильной выдачи Google
     const favicons = [];
     for (const size of [16, 32, 48]) favicons.push({ size, data: await png(size, 16) });
     await writeFile(join(publicDir, 'favicon.ico'), buildIco(favicons));
     console.log('✔ public/favicon.ico');
+    await writeFile(join(publicDir, 'favicon-48.png'), favicons[2].data);
+    console.log('✔ public/favicon-48.png');
 
     // iOS сам скругляет углы, поэтому иконка — полный квадрат без прозрачности
     await writeFile(join(publicDir, 'apple-touch-icon.png'), await png(180, 0));
     console.log('✔ public/apple-touch-icon.png');
+
+    // Иконки манифеста: домашний экран Android, значок сайта в Chrome
+    await writeFile(join(publicDir, 'icon-192.png'), await png(192, 16));
+    console.log('✔ public/icon-192.png');
+    await writeFile(join(publicDir, 'icon-512.png'), await png(512, 16));
+    console.log('✔ public/icon-512.png');
+    // maskable — полный квадрат: лаунчер вырезает из иконки круг или «каплю», скруглённые углы оставили бы просветы
+    await writeFile(join(publicDir, 'icon-maskable-512.png'), await png(512, 0));
+    console.log('✔ public/icon-maskable-512.png');
   } finally {
     await browser.close();
     await rm(work, { recursive: true, force: true });

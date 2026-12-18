@@ -11,6 +11,15 @@ const TELEGRAM_USERNAME = /^[A-Za-z][A-Za-z0-9_]{3,31}$/;
 /** Параметр `start` для ботов: латиница, цифры, «-» и «_», до 64 символов. */
 const START_PAYLOAD = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * Код подтверждения из Google Search Console (мета-тег google-site-verification):
+ * строка из латиницы, цифр, «-» и «_»; не имя HTML-файла — в переменную вставляют значение content.
+ */
+const GOOGLE_TOKEN = /^[A-Za-z0-9_-]{16,256}$/;
+
+/** Код подтверждения из Яндекс Вебмастера (мета-тег yandex-verification): ровно 16 шестнадцатеричных цифр. */
+const YANDEX_TOKEN = /^[0-9a-f]{16}$/;
+
 /** Убирает @, адрес t.me и пробелы: '@name', 't.me/name', 'https://t.me/name' → 'name'. */
 export function normalizeUsername(value: string): string {
   return value
@@ -111,6 +120,19 @@ export function validateConfig(): void {
   for (const social of siteConfig.socials) {
     assert(/^https:\/\/\S+$/.test(social.url) || /^tel:\+?\d+$/.test(social.url), `socials.${social.id}: неверный адрес.`);
   }
+
+  // Код подтверждения вставляется в атрибут content мета-тега. Пустое значение — переменная не задана,
+  // тега в разметке нет. Непустое — одна строка без пробелов, кавычек и угловых скобок: иначе в переменную
+  // вставили не код, а весь тег или имя HTML-файла.
+  const { google, yandex } = siteConfig.verification;
+  assert(
+    !google || GOOGLE_TOKEN.test(google),
+    `verification.google «${google}» — не похож на код из Google Search Console. Скопируйте только значение атрибута content мета-тега google-site-verification.`,
+  );
+  assert(
+    !yandex || YANDEX_TOKEN.test(yandex),
+    `verification.yandex «${yandex}» — не похож на код из Яндекс Вебмастера (16 шестнадцатеричных цифр). Скопируйте только значение атрибута content мета-тега yandex-verification.`,
+  );
 }
 
 validateConfig();

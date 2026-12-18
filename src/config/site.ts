@@ -67,6 +67,22 @@ export interface SiteConfig {
   };
   projects: readonly Project[];
   services: readonly Service[];
+  /** Коды подтверждения прав на сайт для Google Search Console и Яндекс Вебмастера (мета-теги в <head>). */
+  verification: {
+    google: string;
+    yandex: string;
+  };
+}
+
+/**
+ * Значение переменной окружения с именем name — без окружающих пробелов; пустое — ''.
+ * Проверяются и import.meta.env (сборка Astro и файл .env), и process.env
+ * (скрипты из scripts/ читают конфиг через Node). Переменные должны начинаться с PUBLIC_.
+ */
+function envValue(name: string): string {
+  const fromVite = import.meta.env?.[name] as string | undefined;
+  const fromProcess = typeof process === 'undefined' ? '' : process.env[name];
+  return (fromVite || fromProcess || '').trim();
 }
 
 /**
@@ -74,20 +90,30 @@ export interface SiteConfig {
  * попадает в canonical, hreflang, Open Graph, sitemap, robots.txt и структурированные данные.
  *
  * На хостинге адрес можно переопределить переменной окружения PUBLIC_SITE_URL — без правки кода.
- * Проверяются и import.meta.env (сборка Astro), и process.env (скрипты из scripts/ читают конфиг через Node).
  * Пустое значение считается не заданным и заменяется адресом ниже.
  */
-const SITE_URL = (
-  (import.meta.env?.PUBLIC_SITE_URL as string | undefined) ||
-  (typeof process === 'undefined' ? '' : process.env.PUBLIC_SITE_URL) ||
-  'https://dionys-lutz.vercel.app'
-).replace(/\/+$/, '');
+const SITE_URL = (envValue('PUBLIC_SITE_URL') || 'https://dionys-lutz.vercel.app').replace(/\/+$/, '');
+
+/**
+ * Коды подтверждения прав на сайт. Google и Яндекс ищут их в мета-тегах главной страницы,
+ * поэтому теги выводятся и в корне сайта, и на каждой языковой версии.
+ *
+ * Задаются переменными окружения (на хостинге — в настройках проекта) — только значение content, без тега:
+ *   PUBLIC_GOOGLE_SITE_VERIFICATION — Google Search Console, способ «HTML-тег»;
+ *   PUBLIC_YANDEX_VERIFICATION      — Яндекс Вебмастер, способ «Мета-тег».
+ * Пока переменная не задана, тега в разметке нет. Пример файла .env — в .env.example.
+ */
+const VERIFICATION = {
+  google: envValue('PUBLIC_GOOGLE_SITE_VERIFICATION'),
+  yandex: envValue('PUBLIC_YANDEX_VERIFICATION'),
+};
 
 export const siteConfig = {
   url: SITE_URL,
   name: 'Dionys Lutz',
   locales: ['ru', 'en', 'es'],
   defaultLocale: 'en',
+  verification: VERIFICATION,
 
   contact: {
     telegram: 'dionyslutz',
