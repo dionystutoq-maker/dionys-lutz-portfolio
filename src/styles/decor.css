@@ -93,83 +93,58 @@ html.fx-static [data-cap]::before {
   opacity: 0;
 }
 
-/* ---------- Щенок ----------
-   Сцена стоит слева от панели управления и не ловит клики: ловят только кнопка мячика
-   и силуэт щенка (кнопка .puppy__hit с clip-path по контуру из src/lib/puppy.ts).
-   --puppy-h — видимая высота щенка (без полей холста); --puppy-bottom — лапы над нижней кромкой окна. */
-.decor__stage {
-  --puppy-h: 96px;
-  --puppy-bottom: 12px;
+/* ---------- Щенок в 3D ----------
+   Контейнер стоит в ряду декора слева от панели управления: прозрачный холст WebGL 140×150
+   (105×115 на телефоне) и кнопки. Сам контейнер и холст не ловят клики: ловят только силуэт
+   щенка (кнопка .puppy3d__hit с clip-path по контуру модели — контур строит контроллер),
+   кнопка мячика у лап и кнопка динамика над ней. */
+.puppy3d {
+  --puppy3d-w: 140px;
+  --puppy3d-h: 150px;
   /* Золотистая искорка — второй цвет палитры персонажа (первый — изумруд) */
   --puppy-gold: #d9a53a;
+  position: relative;
   display: none;
   flex: none;
-  align-items: flex-end;
-  gap: 10px;
-  /* Лапы щенка — на --puppy-bottom от нижней кромки; сцена привязана к низу .decor (14 px),
-     а холст картинки ниже лап на --puppy-bleed */
-  margin-bottom: calc(var(--puppy-bottom) - 14px - var(--puppy-bleed, 0) * var(--puppy-h) / var(--puppy-body, 1));
+  width: var(--puppy3d-w);
+  height: var(--puppy3d-h);
   pointer-events: none;
 }
 
-html.dog-on .decor__stage {
-  display: flex;
+html.dog-on .puppy3d {
+  display: block;
 }
 
-/* Планшет и телефон: щенок меньше */
-@media (max-width: 1023px) {
-  .decor__stage {
-    --puppy-h: 82px;
-  }
+/* WebGL недоступен: контейнер сворачивается и не оставляет пустого места (правило специфичнее dog-on) */
+html.dog-on .puppy3d[data-failed] {
+  display: none;
 }
 
+/* Телефон: щенок и контейнер меньше */
 @media (max-width: 767px) {
-  .decor__stage {
-    --puppy-h: 68px;
-    --puppy-bottom: 8px;
+  .puppy3d {
+    --puppy3d-w: 105px;
+    --puppy3d-h: 115px;
   }
 }
 
-.puppy {
-  position: relative;
-  height: calc(var(--puppy-h) / var(--puppy-body, 1));
-  aspect-ratio: var(--puppy-ratio, 1);
-  pointer-events: none;
-  will-change: transform;
-}
-
-.puppy__turn,
-.puppy__hop {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50% 100%;
-  will-change: transform;
-}
-
-.puppy__shadow,
-.puppy__body {
-  position: absolute;
-  inset: 0;
+.puppy3d__canvas {
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
   pointer-events: none;
-  user-select: none;
-  -webkit-user-drag: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
 }
 
-/* Тень остаётся на земле, когда щенок подпрыгивает (масштаб и прозрачность задаёт скрипт) */
-.puppy__shadow {
-  transform-origin: 50% 100%;
+/* Сцена готова: щенок появляется плавно, без пустого контейнера */
+.puppy3d[data-ready] .puppy3d__canvas {
+  opacity: 1;
 }
 
-.puppy__body {
-  filter: drop-shadow(0 1px 1px rgba(20, 24, 28, 0.18));
-}
-
-/* Кликабелен только силуэт: прозрачная кнопка, обрезанная контуром щенка */
-.puppy__hit {
+/* Кликабелен только силуэт: прозрачная кнопка, обрезанная контуром модели */
+.puppy3d__hit {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -185,12 +160,16 @@ html.dog-on .decor__stage {
   -webkit-tap-highlight-color: transparent;
 }
 
+.puppy3d__hit[hidden] {
+  display: none;
+}
+
 /* Контур обрезал бы внешний outline, поэтому фокус рисуется изнутри — по силуэту */
-.puppy__hit:focus-visible {
+.puppy3d__hit:focus-visible {
   outline: none;
 }
 
-.puppy__hit:focus-visible::before {
+.puppy3d__hit:focus-visible::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -198,9 +177,9 @@ html.dog-on .decor__stage {
 }
 
 /* Искорки и сердечки: изумрудные и золотистые, с кремовым ореолом (читаются на тёмной шерсти), тают вверх */
-.puppy__sparks {
+.puppy3d__sparks {
   position: absolute;
-  top: 18%;
+  top: 34%;
   left: 50%;
   width: 0;
   height: 0;
@@ -247,20 +226,19 @@ html.dog-on .decor__stage {
   }
 }
 
-/* ---------- Кнопка мячика: 28×28, полупрозрачная, слева от щенка ---------- */
-.decor__ball {
-  position: relative;
+/* ---------- Кнопки у щенка: мячик у лап, динамик над ним; 28×28, полупрозрачные ---------- */
+.puppy3d__btn {
+  position: absolute;
+  left: 0;
   display: grid;
-  flex: none;
   width: 28px;
   height: 28px;
-  /* Нижняя кромка — на уровне лап щенка */
-  margin-bottom: calc(var(--puppy-bleed, 0) * var(--puppy-h) / var(--puppy-body, 1));
   padding: 0;
   border: 1.5px solid var(--line-strong);
   border-radius: 50%;
   background: rgba(239, 235, 223, 0.6);
   box-shadow: 0 2px 6px rgba(20, 24, 28, 0.12);
+  color: var(--ink);
   cursor: pointer;
   pointer-events: auto;
   place-items: center;
@@ -273,88 +251,66 @@ html.dog-on .decor__stage {
 }
 
 /* Зона касания 44×44, не меняя вида кнопки */
-.decor__ball::before {
+.puppy3d__btn::before {
   content: '';
   position: absolute;
   inset: -8px;
   border-radius: 50%;
 }
 
-.decor__ball svg {
+/* Мячик — на земле у лап, динамик — над ним: столбик кнопок у левого края. Наверху контейнер
+   оставляем свободным — на телефоне там проходит заголовок первого экрана */
+.puppy3d__btn--ball {
+  bottom: 4px;
+}
+
+.puppy3d__btn--sound {
+  bottom: 42px;
+}
+
+.puppy3d__btn svg {
   width: 18px;
   height: 18px;
   filter: drop-shadow(0 1px 1px rgba(20, 24, 28, 0.25));
   transition: transform 0.2s ease;
 }
 
-.decor__ball:hover {
+.puppy3d__btn:hover {
   border-color: var(--ink);
   background: var(--bg-card);
 }
 
-.decor__ball:hover svg {
+.puppy3d__btn:hover svg {
   transform: translateY(-1px) rotate(-12deg);
 }
 
-.decor__ball:active {
+.puppy3d__btn--sound:hover svg {
+  transform: scale(1.12);
+}
+
+.puppy3d__btn:active {
   transform: translateY(1px);
 }
 
-.decor__ball:focus-visible {
+.puppy3d__btn:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
-/* Мячик в игре: кнопка ждёт его возвращения */
-.decor__ball:disabled {
+/* Кнопка мячика ждёт, пока сцена не готова или мячик в игре */
+.puppy3d__btn:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.decor__ball:disabled:hover svg {
+.puppy3d__btn:disabled:hover svg {
   transform: none;
 }
 
-/* ---------- Мячик в полёте ---------- */
-.ball-fly,
-.ball-fly__shadow {
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: block;
-  pointer-events: none;
-}
-
-.ball-fly {
-  z-index: 65;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
-  will-change: transform;
-}
-
-.ball-fly__shadow {
-  z-index: 64;
-  width: 16px;
-  height: 5px;
-  margin: -2px 0 0 -8px;
-  border-radius: 50%;
-  background: rgba(15, 25, 20, 0.28);
-  filter: blur(1.2px);
-  will-change:
-    transform,
-    opacity;
-}
-
-.ball-fly[hidden],
-.ball-fly__shadow[hidden] {
+/* Динамик: значок «звук включён» или «звук выключен» */
+.puppy3d__btn--sound[aria-pressed='true'] .puppy3d__icon--off,
+.puppy3d__btn--sound[aria-pressed='false'] .puppy3d__icon--on {
   display: none;
-}
-
-.ball-fly svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 /* ---------- Меню «Оформление» ---------- */
@@ -376,6 +332,13 @@ html.dog-on .decor__stage {
 /* Панель закреплена внизу справа: подвалу нужен запас, чтобы она не закрывала последнюю строку */
 html.has-decor .site-footer {
   padding-bottom: 6rem;
+}
+
+/* На телефоне контейнер щенка выше кнопок панели: последняя строка подвала должна остаться над ним */
+@media (max-width: 767px) {
+  html.has-decor .site-footer {
+    padding-bottom: 9rem;
+  }
 }
 
 .decor__cluster {
@@ -620,9 +583,7 @@ html.has-decor .site-footer {
 /* ---------- «Уменьшить движение»: падающего снега и щенка нет, шапки лежат неподвижно ---------- */
 @media (prefers-reduced-motion: reduce) {
   .snow,
-  .decor__stage,
-  .ball-fly,
-  .ball-fly__shadow {
+  .puppy3d {
     display: none !important;
   }
 }

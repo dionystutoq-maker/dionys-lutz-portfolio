@@ -167,6 +167,7 @@ export const es = {
     seasonAuto: 'Auto',
     seasonWinter: 'Invierno',
     dog: 'Cachorro',
+    sound: 'Sonido del cachorro',
     noteAutoWinter: 'En tu región es invierno: está nevando.',
     noteAutoOff: 'En tu región no es invierno, así que no hay nieve.',
     noteUnknown: 'No se pudo determinar tu región: en «Auto» no hay nieve.',
@@ -175,11 +176,13 @@ export const es = {
   },
 
   dog: {
-    petLabel: 'Cachorro. Pulsa — y se alegra',
+    petLabel: 'Cachorro. Pulsa — se alegra y ladra',
     throwBall: 'Lanzar pelota',
     hide: 'Ocultar al cachorro',
     show: 'Mostrar al cachorro',
-    ballHint: 'El cachorro corre tras la pelota y la trae de vuelta',
+    ballHint: 'La pelota bota frente al cachorro y él la atrapa',
+    soundOn: 'Activar el sonido del cachorro',
+    soundOff: 'Desactivar el sonido del cachorro',
   },
 
   notFound: {

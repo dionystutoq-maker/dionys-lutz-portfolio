@@ -6,15 +6,14 @@
  * Клиентский скрипт не знает языка страницы, поэтому все тексты читает из data-атрибутов
  * блока .decor. Без JavaScript декор не показывается вовсе: холсты и щенок скрыты по умолчанию.
  *
- * Щенок — растровый персонаж (public/puppy.png и его тень, npm run assets:puppy). Размеры холста,
- * точка рта и контур силуэта приходят из src/lib/puppy.ts. Кликабельны только силуэт щенка
- * (кнопка с clip-path по контуру) и кнопка мячика; сцена и траектория бега пропускают клики.
+ * Щенок — объёмный персонаж на Three.js (компонент Puppy3DWidget, логика в src/scripts/decor/puppy/).
+ * Кликом отвечают только его силуэт (кнопка с clip-path по контуру модели) и кнопка мячика;
+ * сцена пропускает клики.
  */
 import type { Locale } from '../config/site.ts';
 import { getTranslation } from '../i18n/index.ts';
-import { puppyAsset } from '../lib/puppy.ts';
 import '../styles/decor.css';
-import TennisBall from './TennisBall.astro';
+import Puppy3DWidget from './Puppy3DWidget.astro';
 
 interface Props {
   locale: Locale;
@@ -22,13 +21,6 @@ interface Props {
 
 const { locale } = Astro.props;
 const t = getTranslation(locale);
-
-/** Геометрия щенка в CSS: видимая высота задаётся переменной --puppy-h, остальное — доли холста. */
-const puppyStyle = [
-  `--puppy-body: ${puppyAsset.body.height}`,
-  `--puppy-bleed: ${(1 - puppyAsset.body.top - puppyAsset.body.height).toFixed(4)}`,
-  `--puppy-ratio: ${puppyAsset.width} / ${puppyAsset.height}`,
-].join('; ');
 ---
 
 <!-- Снегопад: задний план позади содержимого, передний — хлопья «перед глазами» и осыпавшийся снег -->
@@ -46,43 +38,8 @@ const puppyStyle = [
   data-dog-hide={t.dog.hide}
   data-dog-show={t.dog.show}
 >
-  <!-- Щенок и кнопка мячика: слева от панели управления, у нижней кромки окна.
-       Слои: .puppy — бег по горизонтали, .puppy__turn — разворот, .puppy__hop — прыжки, наклон, дыхание;
-       тень лежит на земле и не подпрыгивает вместе со щенком. -->
-  <div class="decor__stage" data-puppy-stage style={puppyStyle}>
-    <button class="decor__ball" type="button" data-ball aria-label={t.dog.throwBall} title={t.dog.ballHint}>
-      <TennisBall id="dl-ball-btn" />
-    </button>
-
-    <div class="puppy" data-puppy>
-      <div class="puppy__turn">
-        <img
-          class="puppy__shadow"
-          src={puppyAsset.shadow}
-          alt=""
-          width={puppyAsset.width}
-          height={puppyAsset.height}
-          decoding="async"
-          aria-hidden="true"
-          draggable="false"
-        />
-        <div class="puppy__hop">
-          <img
-            class="puppy__body"
-            src={puppyAsset.image}
-            alt=""
-            width={puppyAsset.width}
-            height={puppyAsset.height}
-            decoding="async"
-            aria-hidden="true"
-            draggable="false"
-          />
-          <button class="puppy__hit" type="button" data-puppy-hit aria-label={t.dog.petLabel} style={`clip-path: ${puppyAsset.hit}`}></button>
-        </div>
-      </div>
-      <span class="puppy__sparks" data-puppy-sparks aria-hidden="true"></span>
-    </div>
-  </div>
+  <!-- Щенок в 3D и кнопка мячика: слева от панели управления, у нижней кромки окна -->
+  <Puppy3DWidget locale={locale} />
 
   <div class="decor__cluster">
     <div class="decor__panel" id="decor-panel" data-panel role="group" aria-label={t.appearance.title} hidden>
@@ -114,6 +71,12 @@ const puppyStyle = [
         <span>{t.appearance.dog}</span>
       </label>
 
+      <label class="decor__switch">
+        <input type="checkbox" data-setting="sound" checked />
+        <span class="decor__switch-ui" aria-hidden="true"></span>
+        <span>{t.appearance.sound}</span>
+      </label>
+
       <p class="decor__note" data-note aria-live="polite"></p>
     </div>
 
@@ -138,12 +101,6 @@ const puppyStyle = [
       <span class="decor__label-text">{t.appearance.title}</span>
     </button>
   </div>
-
-  <!-- Мячик в полёте и его тень на земле; в покое мячик лежит на кнопке -->
-  <span class="ball-fly__shadow" data-ball-shadow aria-hidden="true" hidden></span>
-  <span class="ball-fly" data-ball-fly aria-hidden="true" hidden>
-    <TennisBall id="dl-ball-fly" />
-  </span>
 </div>
 
 <script>

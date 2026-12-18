@@ -162,6 +162,7 @@ export const en = {
     seasonAuto: 'Auto',
     seasonWinter: 'Winter',
     dog: 'Puppy',
+    sound: 'Puppy sounds',
     noteAutoWinter: 'It’s winter where you are, so it’s snowing.',
     noteAutoOff: 'It isn’t winter where you are, so there’s no snow.',
     noteUnknown: 'Your region is unknown, so there’s no snow in Auto.',
@@ -170,11 +171,13 @@ export const en = {
   },
 
   dog: {
-    petLabel: 'Puppy. Click — and he gets happy',
+    petLabel: 'Puppy. Click — he gets happy and barks',
     throwBall: 'Throw ball',
     hide: 'Hide the puppy',
     show: 'Show the puppy',
-    ballHint: 'The puppy runs after the ball and brings it back',
+    ballHint: 'The ball bounces in front of the puppy — and he catches it',
+    soundOn: 'Turn on puppy sounds',
+    soundOff: 'Turn off puppy sounds',
   },
 
   notFound: {

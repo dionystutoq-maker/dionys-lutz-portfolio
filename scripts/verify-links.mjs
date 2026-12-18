@@ -5,7 +5,8 @@
  *  - адресат и текст всех кнопок заказа;
  *  - адреса кнопок демо;
  *  - скриншоты проектов: файл из public/portfolio дошёл до сборки и вставлен с размерами оригинала;
- *  - щенок: public/puppy.png и его тень дошли до сборки, вставлены с размерами холста, PNG не тяжелее 80 КБ;
+ *  - щенок в 3D: виджет с холстом и кнопками на месте, растровых картинок щенка в сборке нет,
+ *    чанк Three.js не подключён к странице заранее (загружается ленивым import());
  *  - прямой контакт и соцсети;
  *  - lang, canonical и hreflang;
  *  - Open Graph и Twitter: карточка ссылки на языке страницы с абсолютными адресами;
@@ -16,7 +17,7 @@
  * Запуск: npm run build && npm run verify
  * Выходной код 0 — все проверки пройдены.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { siteConfig } from '../src/config/site.ts';
@@ -24,10 +25,19 @@ import { normalizeUsername } from '../src/config/validate.ts';
 import { translations } from '../src/i18n/index.ts';
 import { fillPrices } from '../src/lib/links.ts';
 import { screenshotOf } from '../src/lib/portfolio.mjs';
-import { puppyAsset } from '../src/lib/puppy.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
+/** Признак Three.js в собранном чанке: имя есть в диагностических сообщениях библиотеки. */
+const THREE_MARK = 'THREE.WebGLRenderer';
+/** Чанки Three.js в сборке (по содержимому и по имени): страница не должна подгружать их заранее. */
+const assetsDir = join(dist, '_astro');
+const threeChunks = existsSync(assetsDir)
+  ? readdirSync(assetsDir)
+      .filter((file) => file.endsWith('.js'))
+      .filter((file) => file.startsWith('three.') || readFileSync(join(assetsDir, file), 'utf8').includes(THREE_MARK))
+      .map((file) => `/_astro/${file}`)
+  : [];
 
 /** Декодирует сущности в значениях атрибутов. */
 function decodeEntities(value) {
@@ -150,24 +160,36 @@ for (const locale of siteConfig.locales) {
     check(views[0].target === '_blank' && /\bnoopener\b/.test(views[0].rel), `${viewLabel}: нужен target="_blank" и rel="noopener".`);
   }
 
-  // --- Щенок: файлы из public дошли до сборки и вставлены с размерами самого файла; PNG — не тяжелее 80 КБ
-  for (const src of [puppyAsset.image, puppyAsset.shadow]) {
-    const label = `/${locale}/ ${src}`;
-    const file = join(dist, src.slice(1));
-    if (!check(existsSync(file), `${label}: нет файла dist${src}.`)) continue;
-    const tags = [...html.matchAll(/<img\b([^>]*)>/g)]
-      .map((match) => match[1])
-      .filter((attrs) => new RegExp(`\\ssrc="${src}"`).test(attrs));
-    check(tags.length === 1, `${label}: ожидался 1 <img src="${src}">, найдено ${tags.length}.`);
-    check(
-      tags.every((attrs) => new RegExp(`\\swidth="${puppyAsset.width}"\\sheight="${puppyAsset.height}"`).test(attrs)),
-      `${label}: у <img> должны быть размеры холста ${puppyAsset.width}×${puppyAsset.height} (src/lib/puppy.ts).`,
-    );
-    if (src === puppyAsset.image) {
-      const kilobytes = statSync(file).size / 1024;
-      check(kilobytes <= 80, `${label}: PNG весит ${kilobytes.toFixed(1)} КБ — больше лимита 80 КБ.`);
+  // --- Щенок в 3D: один виджет на странице с холстом, кнопкой силуэта, кнопкой мячика и динамика;
+  // растровых puppy.png в сборке больше нет; Three.js лежит отдельным чанком, который страница
+  // не подгружает заранее (ни <script src>, ни modulepreload) — он придёт ленивым import().
+  const widgets = [...html.matchAll(/<div\b([^>]*\sdata-puppy3d(?:\s|>)[^>]*)>/g)];
+  check(widgets.length === 1, `/${locale}/: ожидался 1 виджет щенка data-puppy3d, найдено ${widgets.length}.`);
+  check(/\sdata-state="loading"/.test(widgets[0]?.[1] ?? ''), `/${locale}/: у виджета щенка нет data-state="loading".`);
+  const controls = [...html.matchAll(/<(?:canvas|button)\b([^>]*)>/g)].map((match) => `${match[1] ?? ''}>`);
+  for (const [selector, label] of [
+    ['data-puppy3d-canvas', 'холст WebGL'],
+    ['data-puppy-hit', 'кнопка силуэта'],
+    ['data-ball', 'кнопка мячика'],
+    ['data-puppy-sound', 'кнопка динамика'],
+  ]) {
+    const found = controls.filter((attrs) => new RegExp(`\\s${selector}(?:\\s|=|>)`).test(attrs));
+    check(found.length === 1, `/${locale}/: ожидался 1 элемент с ${selector} (${label}), найдено ${found.length}.`);
+    if (selector !== 'data-puppy3d-canvas') {
+      check(found.every((attrs) => /\saria-label="[^"]+"/.test(attrs)), `/${locale}/: у ${label} (${selector}) нет aria-label.`);
     }
   }
+  check(!/puppy(-shadow)?\.png/.test(html), `/${locale}/: в странице осталась растровая картинка щенка.`);
+  for (const file of ['puppy.png', 'puppy-shadow.png']) {
+    check(!existsSync(join(dist, file)), `/${locale}/: в сборке остался файл dist/${file}.`);
+  }
+  const eager = [...html.matchAll(/<(?:script|link)\b([^>]*)>/g)]
+    .map((match) => match[1] ?? '')
+    .filter((attrs) => /\ssrc="|rel="modulepreload"/.test(attrs))
+    .join('\n');
+  const eagerChunk = threeChunks.filter((file) => eager.includes(file));
+  check(eagerChunk.length === 0, `/${locale}/: Three.js (${eagerChunk.join(', ')}) подключён к странице заранее — должен загружаться лениво.`);
+  check(threeChunks.length >= 2, `/${locale}/: в сборке нет чанков Three.js (ожидалось минимум два: рендерер и ядро).`);
 
   // --- Контакты: обычная прямая ссылка и кнопка без черновика
   const direct = links.filter((link) => link.data.contact === 'direct');

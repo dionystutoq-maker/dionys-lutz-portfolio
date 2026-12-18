@@ -142,6 +142,8 @@ export interface Translation {
     seasonWinter: string;
     /** Переключатель персонажа. */
     dog: string;
+    /** Переключатель звука щенка. */
+    sound: string;
     /** Пояснения под переключателями: какой сезон определён и что из этого следует. */
     noteAutoWinter: string;
     noteAutoOff: string;
@@ -151,9 +153,9 @@ export interface Translation {
     noteReduced: string;
   };
 
-  /** Щенок и его мячик. Тексты читаются из компонента Decor. */
+  /** Щенок и его мячик. Тексты читаются из компонента Puppy3DWidget. */
   dog: {
-    /** Кнопка-персонаж: по нажатию щенок радуется. */
+    /** Кнопка-персонаж: по нажатию щенок радуется и тявкает. */
     petLabel: string;
     /** Кнопка с мячиком рядом со щенком. */
     throwBall: string;
@@ -161,6 +163,9 @@ export interface Translation {
     show: string;
     /** Подсказка к кнопке мячика: что произойдёт после броска. */
     ballHint: string;
+    /** Кнопка динамика: имя, когда звук включён (действие — выключить) и когда выключен. */
+    soundOn: string;
+    soundOff: string;
   };
 
   notFound: {

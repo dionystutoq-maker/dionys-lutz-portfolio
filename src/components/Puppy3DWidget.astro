@@ -1,0 +1,76 @@
+---
+/**
+ * Щенок в 3D (Three.js / WebGL) — изолированный клиентский компонент.
+ *
+ * На сервере рендерится только эта разметка: прозрачный холст и кнопки. Three.js приходит
+ * в браузер ленивым import() из контроллера (src/scripts/decor/puppy/) и только когда щенок
+ * включён, поэтому SSR-сборка Astro про WebGL не знает. Стили — в src/styles/decor.css.
+ *
+ * Контейнер 140×150 на десктопе и 105×115 на телефоне, в правом нижнем углу. Фон пропускает
+ * события указателя; кликом отвечают только силуэт щенка (кнопка .puppy3d__hit — clip-path
+ * строится по контуру модели) и кнопка мячика у лап. Кнопка динамика над мячиком включает и
+ * выключает звук; её состояние синхронизирует меню «Оформление» (src/scripts/decor/index.ts).
+ */
+import type { Locale } from '../config/site.ts';
+import { getTranslation } from '../i18n/index.ts';
+import TennisBall from './TennisBall.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = getTranslation(locale);
+---
+
+<div class="puppy3d" data-puppy3d data-state="loading">
+  <canvas class="puppy3d__canvas" data-puppy3d-canvas aria-hidden="true"></canvas>
+  <button class="puppy3d__hit" type="button" data-puppy-hit aria-label={t.dog.petLabel} hidden></button>
+  <span class="puppy3d__sparks" data-puppy-sparks aria-hidden="true"></span>
+
+  <button class="puppy3d__btn puppy3d__btn--ball" type="button" data-ball aria-label={t.dog.throwBall} title={t.dog.ballHint} disabled>
+    <TennisBall id="dl-ball-btn" />
+  </button>
+
+  <button
+    class="puppy3d__btn puppy3d__btn--sound"
+    type="button"
+    data-puppy-sound
+    aria-pressed="true"
+    aria-label={t.dog.soundOff}
+    title={t.dog.soundOff}
+    data-label-on={t.dog.soundOn}
+    data-label-off={t.dog.soundOff}
+  >
+    <svg
+      class="puppy3d__icon puppy3d__icon--on"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"></path>
+      <path d="M15.5 9a4.2 4.2 0 0 1 0 6"></path>
+      <path d="M18 6.5a7.8 7.8 0 0 1 0 11"></path>
+    </svg>
+    <svg
+      class="puppy3d__icon puppy3d__icon--off"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"></path>
+      <path d="m16 9.5 5 5"></path>
+      <path d="m21 9.5-5 5"></path>
+    </svg>
+  </button>
+</div>

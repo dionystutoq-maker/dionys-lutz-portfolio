@@ -1,7 +1,7 @@
 /**
  * Декор сайта: меню «Оформление», сезон и запуск снегопада, снежных шапок и щенка.
  *
- * Настройки (снег, сезон, щенок) сохраняются в localStorage и переживают перезагрузку.
+ * Настройки (снег, сезон, щенок, звук щенка) сохраняются в localStorage и переживают перезагрузку.
  * Сезон «Авто» определяется по календарю и часовому поясу браузера — без геолокации:
  * северное полушарие — декабрь–февраль, южное — июнь–август, в тропиках снега нет.
  *
@@ -9,7 +9,7 @@
  * При «уменьшить движение» в системе падающий снег и щенок не включаются, а шапки лежат неподвижно.
  */
 import { SnowCaps } from './caps.ts';
-import { Puppy } from './puppy.ts';
+import { Puppy } from './puppy/controller.ts';
 import { Snowfall } from './snow.ts';
 
 type Season = 'auto' | 'winter';
@@ -20,6 +20,8 @@ interface Settings {
   season: Season;
   /** Щенок. Ключ остался прежним (dog), чтобы сохранённый выбор посетителей не потерялся. */
   dog: boolean;
+  /** Звук щенка: лай только по явному нажатию на щенка. У тех, у кого записи нет, — включён. */
+  sound: boolean;
 }
 
 interface AutoSeason {
@@ -30,7 +32,7 @@ interface AutoSeason {
 }
 
 const KEY = 'dl-decor';
-const DEFAULTS: Settings = { snow: true, season: 'auto', dog: true };
+const DEFAULTS: Settings = { snow: true, season: 'auto', dog: true, sound: true };
 
 /* Часовые пояса без выраженной зимы и южное полушарие — префиксы IANA. */
 const TROPICAL = [
@@ -88,6 +90,7 @@ function load(): Settings {
         snow: typeof value.snow === 'boolean' ? value.snow : DEFAULTS.snow,
         season: value.season === 'winter' ? 'winter' : 'auto',
         dog: typeof value.dog === 'boolean' ? value.dog : DEFAULTS.dog,
+        sound: typeof value.sound === 'boolean' ? value.sound : DEFAULTS.sound,
       };
     }
   } catch {
@@ -125,6 +128,7 @@ function init(): void {
   const closeButton = root.querySelector<HTMLButtonElement>('[data-panel-close]');
   const note = root.querySelector<HTMLElement>('[data-note]');
   const dogButton = root.querySelector<HTMLButtonElement>('[data-dog-toggle]');
+  const soundButton = root.querySelector<HTMLButtonElement>('[data-puppy-sound]');
   const switches = Array.from(root.querySelectorAll<HTMLInputElement>('[data-setting]'));
   const seasonButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-season-option]'));
 
@@ -158,13 +162,20 @@ function init(): void {
     save(settings);
     apply();
   };
+  const booleanSetting = (name: string | undefined): boolean | null =>
+    name === 'snow' ? settings.snow : name === 'dog' ? settings.dog : name === 'sound' ? settings.sound : null;
   for (const input of switches) {
-    input.addEventListener('change', () => update({ [input.dataset.setting ?? '']: input.checked }));
+    input.addEventListener('change', () => {
+      const name = input.dataset.setting;
+      if (name === 'snow' || name === 'dog' || name === 'sound') update({ [name]: input.checked });
+    });
   }
   for (const button of seasonButtons) {
     button.addEventListener('click', () => update({ season: button.dataset.seasonOption === 'winter' ? 'winter' : 'auto' }));
   }
   dogButton?.addEventListener('click', () => update({ dog: !settings.dog }));
+  // Иконка динамика у щенка — тот же переключатель, что и в панели
+  soundButton?.addEventListener('click', () => update({ sound: !settings.sound }));
 
   // Параллакс снега за курсором и пересчёт холстов при смене окна
   window.addEventListener('pointermove', (event) => snow.setPointer(event.clientX / window.innerWidth), { passive: true });
@@ -195,9 +206,13 @@ function init(): void {
     caps.setEnabled(winter, motion);
     // Сцена щенка (вместе с кнопкой мячика) показывается классом dog-on, анимацию ведёт сам щенок
     puppy.setEnabled(dogOn);
+    puppy.setSound(settings.sound);
 
     // Состояние панели
-    for (const input of switches) input.checked = input.dataset.setting === 'dog' ? settings.dog : settings.snow;
+    for (const input of switches) {
+      const value = booleanSetting(input.dataset.setting);
+      if (value !== null) input.checked = value;
+    }
     for (const button of seasonButtons) {
       button.setAttribute('aria-pressed', String((button.dataset.seasonOption === 'winter') === (settings.season === 'winter')));
     }
@@ -206,6 +221,13 @@ function init(): void {
       dogButton.setAttribute('aria-label', dogOn ? (data.dogHide ?? '') : (data.dogShow ?? ''));
       const text = dogButton.querySelector<HTMLElement>('[data-dog-toggle-text]');
       if (text) text.textContent = dogOn ? (data.dogHide ?? '') : (data.dogShow ?? '');
+    }
+    // Иконка динамика: вид и имя зависят от настройки звука (тексты — из data-атрибутов кнопки)
+    if (soundButton) {
+      const label = settings.sound ? (soundButton.dataset.labelOff ?? '') : (soundButton.dataset.labelOn ?? '');
+      soundButton.setAttribute('aria-pressed', String(settings.sound));
+      soundButton.setAttribute('aria-label', label);
+      soundButton.title = label;
     }
     if (note) {
       note.textContent = reducedMotion.matches
